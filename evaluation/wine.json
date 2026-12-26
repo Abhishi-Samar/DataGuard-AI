@@ -1,0 +1,245 @@
+{
+  "seed": 42,
+  "source": "UCI Wine",
+  "label_source": "Injected spikes in two standardized measurements per selected row",
+  "train": 106,
+  "validation": 36,
+  "test": 36,
+  "injected": 8,
+  "models": {
+    "Z": {
+      "threshold": 3.0,
+      "confusion_matrix": [
+        [
+          26,
+          2
+        ],
+        [
+          0,
+          8
+        ]
+      ],
+      "precision": 0.8,
+      "recall": 1.0,
+      "f1": 0.8888888888888888,
+      "roc_auc": 0.9776785714285714,
+      "pr_auc": 0.9247519841269841,
+      "average_precision": 0.9293650793650794,
+      "batch_ms": 0.013120000176058966
+    },
+    "MAD": {
+      "threshold": 3.5,
+      "confusion_matrix": [
+        [
+          24,
+          4
+        ],
+        [
+          3,
+          5
+        ]
+      ],
+      "precision": 0.5555555555555556,
+      "recall": 0.625,
+      "f1": 0.5882352941176471,
+      "roc_auc": 0.8883928571428571,
+      "pr_auc": 0.5551684426684426,
+      "average_precision": 0.6159458596958597,
+      "batch_ms": 0.11784799994529749
+    },
+    "IQR": {
+      "threshold": 1.5,
+      "confusion_matrix": [
+        [
+          26,
+          2
+        ],
+        [
+          0,
+          8
+        ]
+      ],
+      "precision": 0.8,
+      "recall": 1.0,
+      "f1": 0.8888888888888888,
+      "roc_auc": 0.9553571428571429,
+      "pr_auc": 0.8260912698412698,
+      "average_precision": 0.8385912698412699,
+      "batch_ms": 0.021481999965544674
+    },
+    "IsolationForest": {
+      "threshold": 0.5060410076558236,
+      "confusion_matrix": [
+        [
+          25,
+          3
+        ],
+        [
+          6,
+          2
+        ]
+      ],
+      "precision": 0.4,
+      "recall": 0.25,
+      "f1": 0.3076923076923077,
+      "roc_auc": 0.8571428571428571,
+      "pr_auc": 0.6140157636481165,
+      "average_precision": 0.6354895104895104,
+      "batch_ms": 3.559529000085604
+    },
+    "LOF": {
+      "threshold": 1.2989378468777468,
+      "confusion_matrix": [
+        [
+          27,
+          1
+        ],
+        [
+          0,
+          8
+        ]
+      ],
+      "precision": 0.8888888888888888,
+      "recall": 1.0,
+      "f1": 0.9411764705882353,
+      "roc_auc": 0.9866071428571429,
+      "pr_auc": 0.949156746031746,
+      "average_precision": 0.9526289682539683,
+      "batch_ms": 1.536657000087871
+    },
+    "DBSCAN": {
+      "threshold": 3.370091214248122,
+      "confusion_matrix": [
+        [
+          27,
+          1
+        ],
+        [
+          1,
+          7
+        ]
+      ],
+      "precision": 0.875,
+      "recall": 0.875,
+      "f1": 0.875,
+      "roc_auc": 0.9732142857142857,
+      "pr_auc": 0.8864831349206349,
+      "average_precision": 0.8956845238095238,
+      "batch_ms": 1.4950049999242765
+    },
+    "Autoencoder": {
+      "threshold": 0.5085292346775532,
+      "confusion_matrix": [
+        [
+          27,
+          1
+        ],
+        [
+          0,
+          8
+        ]
+      ],
+      "precision": 0.8888888888888888,
+      "recall": 1.0,
+      "f1": 0.9411764705882353,
+      "roc_auc": 1.0,
+      "pr_auc": 1.0,
+      "average_precision": 1.0,
+      "batch_ms": 0.3152159999899595
+    },
+    "RandomForest": {
+      "threshold": 0.5,
+      "confusion_matrix": [
+        [
+          28,
+          0
+        ],
+        [
+          8,
+          0
+        ]
+      ],
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "roc_auc": 0.6071428571428572,
+      "pr_auc": 0.5359397546897546,
+      "average_precision": 0.5488636363636363,
+      "batch_ms": 7.088300000077652
+    },
+    "Hybrid": {
+      "threshold": 1.5,
+      "confusion_matrix": [
+        [
+          27,
+          1
+        ],
+        [
+          0,
+          8
+        ]
+      ],
+      "precision": 0.8888888888888888,
+      "recall": 1.0,
+      "f1": 0.9411764705882353,
+      "roc_auc": 0.9665178571428572,
+      "pr_auc": 0.7013888888888888,
+      "average_precision": 0.8402777777777777,
+      "batch_ms": 6.922582000015609
+    }
+  },
+  "details": {
+    "DBSCAN": {
+      "epsilon": 3.370091214248122,
+      "core_count": 95
+    },
+    "Autoencoder": {
+      "validation_mse": 0.1951933354139328,
+      "epochs": 80,
+      "best_epoch": 80,
+      "train_mse": 0.13590664406008315
+    }
+  },
+  "mean_abs_shap_positive_class": {
+    "alcohol": 0.0333939646397632,
+    "malic_acid": 0.03072629310277252,
+    "ash": 0.03144112593192625,
+    "alcalinity_of_ash": 0.045323742500736564,
+    "magnesium": 0.016377952777655178,
+    "total_phenols": 0.030600406155768707,
+    "flavanoids": 0.017855493377628824,
+    "nonflavanoid_phenols": 0.027380983529055387,
+    "proanthocyanins": 0.03746164333920583,
+    "color_intensity": 0.028392604530834635,
+    "hue": 0.05164452536150369,
+    "od280/od315_of_diluted_wines": 0.02284852105193696,
+    "proline": 0.03193203927589983
+  },
+  "imputation_alcohol": {
+    "knn": {
+      "mae": 0.5343809523809524,
+      "rmse": 0.7107874908457922,
+      "masked": 21
+    },
+    "ridge": {
+      "mae": 0.5627270068761339,
+      "rmse": 0.7653273778643283,
+      "masked": 21
+    },
+    "iterative": {
+      "mae": 0.5674106286896679,
+      "rmse": 0.77356653159261,
+      "masked": 21
+    },
+    "mean": {
+      "mae": 0.7333390022675738,
+      "rmse": 0.8696631952251698,
+      "masked": 21
+    },
+    "median": {
+      "mae": 0.7416666666666667,
+      "rmse": 0.8779501287495939,
+      "masked": 21
+    }
+  }
+}
