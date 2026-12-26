@@ -7,3 +7,5 @@ The OpenAPI validator passed all 16 operations. SQLite upgrade, downgrade, re-up
 Data engineering • 10 ingestion tests passed. The clean Python 3.12 environment reproduced the contract. Source import needs a PostgreSQL integration test.
 
 Model milestone • 13 tests passed including CPU weight round-trip. evaluation/wine.json records the actual synthetic holdout, including the supervised forest failure.
+
+Review and readiness • Three additional tests passed in the clean environment, covering the demo, configured rules and baseline eligibility. API integration remains in progress.
