@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteError
 
@@ -21,7 +22,8 @@ from .service import Service
 class Limits:
     """Per-process fixed windows and bounded request bodies, including chunked uploads."""
 
-    def __init__(self, app):
+    def __init__(self, app, service):
+        self.service = service
         self.app = app
         self.counts = OrderedDict()
         self.lock = Lock()
@@ -48,6 +50,12 @@ class Limits:
             "authorization", ""
         ).lower().startswith("bearer "):
             return await error(401, "Bearer token required")
+        if scope["method"] == "POST" and scope["path"] == "/api/v1/datasets":
+            # Reject invalid upload credentials before multipart parsing and spooling.
+            try:
+                await run_in_threadpool(self.service.authenticate, headers["authorization"][7:])
+            except HTTPException:
+                return await error(401, "Invalid bearer token")
         limit = budget() + 65536 if scope["path"] == "/api/v1/datasets" else 262144
         length = headers.get("content-length", "0")
         if len(length) > 16 or not length.isascii() or not length.isdigit() or int(length) > limit:
@@ -77,8 +85,9 @@ class Limits:
 
 
 def make_app(db):
-    api = create_api(Service(db))
-    api.add_middleware(Limits)
+    service = Service(db)
+    api = create_api(service)
+    api.add_middleware(Limits, service=service)
     api.add_middleware(
         CORSMiddleware,
         allow_origins=[

@@ -41,3 +41,23 @@ def test_formats():
     )
     cols, numeric, _ = profile(dict(enumerate(rows, 1)))
     assert cols[0]["kind"] == "identifier" and cols[1]["stats"]["mean"] == 2.5
+
+
+@pytest.mark.parametrize("value", [1, 0, 1.5, False, ""])
+def test_null_counts(value):
+    cols, _, _ = profile({1: {"value": value}, 2: {"value": None}})
+    assert cols[0]["missing"] == (2 if value == "" else 1)
+    assert "nan" not in cols[0]["top"]
+
+
+def test_formulas_rejected():
+    import openpyxl
+
+    book = openpyxl.Workbook()
+    book.active.append(["field"])
+    book.active.append(["=SUM(1,2)"])
+    buf = io.BytesIO()
+    book.save(buf)
+    with pytest.raises(HTTPException) as error:
+        parse("bad.xlsx", buf.getvalue())
+    assert "formulas" in error.value.detail

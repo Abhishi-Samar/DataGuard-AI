@@ -7,7 +7,11 @@ import pandas as pd
 
 
 def missing(x):
-    return x is None or isinstance(x, str) and not x.strip()
+    return (
+        x is None
+        or (isinstance(x, str) and not x.strip())
+        or (isinstance(x, float) and np.isnan(x))
+    )
 
 
 def number(x):
@@ -37,7 +41,7 @@ def role(c):
 
 
 def profile(rows):
-    frame = pd.DataFrame.from_dict(rows, orient="index", dtype=object)
+    frame = pd.DataFrame(list(rows.values()), index=list(rows), dtype=object)
     numbers = {}
     columns = []
     for c, series in frame.items():

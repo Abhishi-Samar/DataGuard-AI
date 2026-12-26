@@ -159,3 +159,45 @@ def test_aggregate_boundary(monkeypatch):
             Question(question="SECRET", provider="groq", consent=True),
         )
     assert exc.value.status_code == 503
+
+
+def test_real_model_response(client):
+    from training.corrupt import orders
+
+    clean = orders(160)[0]
+    clean.loc[1, "price"] = None
+    url = upload(client, clean.to_csv(index=False).encode())
+    assert (
+        client.put(url + "/settings", json={"version": 0, "settings": {"deep": True}}).status_code
+        == 200
+    )
+    a = client.get(url + "/analysis").json()
+    assert a["missing"] == 1
+    models = {m["name"]: m for m in a["models"]}
+    assert models["LOF"]["status"] == "fitted" and models["DBSCAN"]["status"] == "fitted"
+    import importlib.util
+
+    if importlib.util.find_spec("torch"):
+        assert models["Autoencoder"]["metrics"]["validation_mse"] > 0
+    else:
+        assert models["Autoencoder"]["status"] == "skipped"
+    page = client.get(url + "/issues?category=missing").json()
+    assert page["items"][0]["candidates"][0]["metrics"]["masked"] > 0
+
+
+def test_private_errors_and_rotation(client):
+    c = client
+    secret = "do-not-echo"
+    r = c.post(base, files={"file": ("x.csv", demo)}, headers={"Authorization": "Bearer " + secret})
+    assert r.status_code == 401 and secret not in r.text
+    r = c.post(base + "/postgres", json={"dsn": secret})
+    assert r.status_code == 422 and secret not in r.text
+    new_key = issue_key(c.db, "owner", rotate=True)
+    assert c.get(base).status_code == 401
+    assert c.get(base, headers={"Authorization": "Bearer " + new_key}).status_code == 200
+    assert (
+        c.options(
+            base, headers={"Origin": "https://example.org", "Access-Control-Request-Method": "POST"}
+        ).status_code
+        == 400
+    )

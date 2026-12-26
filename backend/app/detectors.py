@@ -104,10 +104,23 @@ def detect(numeric, deep):
     flagged = {}
     fitted = {}
     if len(unique) >= 80 and unique.shape[1] >= 2:
-        train, val = train_test_split(unique.to_numpy(), test_size=0.25, random_state=SEED)
+        # Bound DBSCAN neighborhood memory even on dense tables. Score every complete row.
+        sample = unique.sample(n=2400, random_state=SEED) if len(unique) > 2400 else unique
+        train, val = train_test_split(sample.to_numpy(), test_size=0.25, random_state=SEED)
         scaler = StandardScaler().fit(train)
         z, v, x = map(scaler.transform, [train, val, usable.to_numpy()])
         enabled = deep and len(unique) >= 120
+        if np.max(np.abs(x)) > 1e12:
+            return [
+                dict(
+                    name=n,
+                    status="skipped",
+                    flagged=0,
+                    metrics={},
+                    note="Unsafe scaling range. Verify numeric units.",
+                )
+                for n in names
+            ], {}
         why = "Enable deep in settings and supply 120 distinct complete numeric rows."
         if enabled:
             try:

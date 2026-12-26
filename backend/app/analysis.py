@@ -9,7 +9,7 @@ from rapidfuzz import fuzz
 
 from .detectors import detect
 from .impute import estimates
-from .ingest import require
+from .ingest import cell, require
 from .profile import missing, number, profile, role, timestamp
 
 WEIGHTS = dict(
@@ -41,10 +41,15 @@ def validate(settings, columns):
             require(isinstance(v, float) and abs(v) <= 1e30, "Expected numeric limit")
         if k == "one_of":
             require(isinstance(v, list) and 0 < len(v) <= 500, "Provide allowed strings")
+            for value in v:
+                cell(value)
         if k in {"before", "equals_product", "maps_to"}:
             require(rule["other"] in columns, "Specify a second column")
         if k == "maps_to":
             require(isinstance(v, dict) and 0 < len(v) <= 500, "Supply a mapping")
+            for key, value in v.items():
+                cell(key)
+                cell(value)
         if k == "equals_product":
             require(rule["factor"] in columns, "Specify factor column")
 
