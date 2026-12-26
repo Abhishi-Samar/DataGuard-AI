@@ -9,3 +9,5 @@ Data engineering • 10 ingestion tests passed. The clean Python 3.12 environmen
 Model milestone • 13 tests passed including CPU weight round-trip. evaluation/wine.json records the actual synthetic holdout, including the supervised forest failure.
 
 Review and readiness • Three additional tests passed in the clean environment, covering the demo, configured rules and baseline eligibility. API integration remains in progress.
+
+Backend runtime • 23 tests passed together with CPU PyTorch and a disposable PostgreSQL instance. All v1 routes are connected. Use docs/LOCAL.md for laptop setup. Windows execution and frontend verification remain pending.
