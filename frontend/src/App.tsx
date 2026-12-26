@@ -1,0 +1,121 @@
+import { useState } from 'react';
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
+import { ToastProvider, useToast } from './context/ToastContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { AppShell } from './components/Layout';
+import { TokenGateModal } from './components/TokenGate';
+import { ImportModal } from './components/ImportModal';
+import { LandingPage } from './pages/LandingPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { DatasetLayout } from './pages/DatasetLayout';
+import { OverviewTab } from './pages/OverviewTab';
+import { WorkspaceTab } from './pages/WorkspaceTab';
+import { ProfileTab } from './pages/ProfileTab';
+import { ReviewTab } from './pages/ReviewTab';
+import { ReadinessTab } from './pages/ReadinessTab';
+import { AssistantTab } from './pages/AssistantTab';
+import { HistoryTab } from './pages/HistoryTab';
+import { SettingsTab } from './pages/SettingsTab';
+import { ExportsTab } from './pages/ExportsTab';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
+
+function SessionCacheGuard() {
+  const { sessionEpoch } = useAuth();
+  const qc = useQueryClient();
+  useEffect(() => {
+    qc.clear();
+  }, [sessionEpoch, qc]);
+  return null;
+}
+
+function AppRoutes() {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [importOpen, setImportOpen] = useState(false);
+  const [importSheet, setImportSheet] = useState('');
+
+  const openImport = (sheet = '') => {
+    setImportSheet(sheet);
+    setImportOpen(true);
+  };
+
+  return (
+    <>
+      <SessionCacheGuard />
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route
+          path="/dashboard"
+          element={
+            <AppShell onOpenImport={() => openImport()}>
+              <DashboardPage onOpenImport={() => openImport()} />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/datasets/:datasetId"
+          element={
+            <AppShell onOpenImport={() => openImport()}>
+              <DatasetLayout onOpenImport={openImport} />
+            </AppShell>
+          }
+        >
+          <Route index element={<OverviewTab />} />
+          <Route path="workspace" element={<WorkspaceTab />} />
+          <Route path="profile" element={<ProfileTab />} />
+          <Route path="review" element={<ReviewTab />} />
+          <Route path="readiness" element={<ReadinessTab />} />
+          <Route path="assistant" element={<AssistantTab />} />
+          <Route path="history" element={<HistoryTab />} />
+          <Route path="settings" element={<SettingsTab />} />
+          <Route path="exports" element={<ExportsTab />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+
+      <TokenGateModal />
+      <ImportModal
+        open={importOpen}
+        defaultSheet={importSheet}
+        onClose={() => setImportOpen(false)}
+        onSuccess={(dataset) => {
+          setImportOpen(false);
+          toast.push('Dataset imported', 'success', `${dataset.name} loaded at revision v0.`);
+          navigate(`/datasets/${dataset.id}`);
+        }}
+      />
+    </>
+  );
+}
+
+export function App() {
+  return (
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <AuthProvider>
+            <ToastProvider>
+              <BrowserRouter>
+                <AppRoutes />
+              </BrowserRouter>
+            </ToastProvider>
+          </AuthProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
+  );
+}
+
+export default App;
