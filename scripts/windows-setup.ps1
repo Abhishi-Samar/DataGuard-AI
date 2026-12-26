@@ -9,7 +9,11 @@ Push-Location $Root
 try {
     $Python = Join-Path $Root ".venv\Scripts\python.exe"
     if (-not (Test-Path $Python)) {
-        py -3.12 -m venv .venv
+        if ((Get-Command python -ErrorAction SilentlyContinue) -and ((python -c "import sys; print(sys.version_info[:2] == (3, 12))") -eq "True")) {
+            python -m venv .venv
+        } else {
+            py -3.12 -m venv .venv
+        }
         if ($LASTEXITCODE -ne 0) { throw "Python 3.12 with py launcher is required." }
     }
     & $Python -m pip install -r backend/requirements.txt

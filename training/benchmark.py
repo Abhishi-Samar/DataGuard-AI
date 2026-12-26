@@ -1,6 +1,8 @@
 """Train offline on UCI Wine and score independently corrupted held-out rows."""
 
+import argparse
 import json
+import os
 from pathlib import Path
 from time import perf_counter
 
@@ -28,9 +30,14 @@ from sklearn.preprocessing import StandardScaler
 
 from training.corrupt import orders, spike
 
+DEFAULT_OUTPUT = Path.home() / ".dataguard-ai" / "models"
 
-def benchmark(folder=Path("model_artifacts")):
-    folder.mkdir(exist_ok=True)
+
+def benchmark(folder=DEFAULT_OUTPUT):
+    folder = folder.resolve()
+    if any((p / ".git").exists() for p in (folder, *folder.parents)):
+        raise ValueError("Choose a model directory outside your Git checkout")
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     wine = load_wine()
     assert len(np.unique(wine.data, axis=0)) == len(wine.data)
     train, rest, _, labels = train_test_split(
@@ -145,4 +152,8 @@ def evaluate(y, pred, s, threshold, elapsed):
 
 
 if __name__ == "__main__":
-    benchmark()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    args = parser.parse_args()
+    os.umask(0o077)
+    benchmark(args.output)
