@@ -2,6 +2,7 @@
 
 - [x] Establish project boundaries, v1 contract, SQL migration and frontend handoff.
 - [x] Validate bounded ingestion, profile inference, anomaly statistics and record linkage.
+- [x] Support 5 MiB uploads across all four file formats and distinguish byte, row, cell and expansion limits.
 - [x] Train and compare statistical, classical and neural detectors. Document dataset rights and holdouts.
 - [x] Implement reviewed corrections, history, configurable scoring and readiness.
 - [x] Connect authenticated API, source imports, reports, exports and local assistant.

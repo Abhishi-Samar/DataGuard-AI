@@ -43,6 +43,31 @@ def test_formats():
     assert cols[0]["kind"] == "identifier" and cols[1]["stats"]["mean"] == 2.5
 
 
+def test_dimension_limits_across_formats(monkeypatch):
+    frame = pd.DataFrame({"id": ["A", "B"], "value": [1, 2]})
+    book = io.BytesIO()
+    frame.to_excel(book, engine="openpyxl", index=False)
+    samples = {
+        "csv": frame.to_csv(index=False).encode(),
+        "json": frame.to_json(orient="records").encode(),
+        "xlsx": book.getvalue(),
+        "parquet": frame.to_parquet(index=False),
+    }
+    monkeypatch.setattr("app.ingest.MAX_ROWS", 2)
+    monkeypatch.setattr("app.ingest.MAX_CELLS", 4)
+    for ext, data in samples.items():
+        assert len(parse("table." + ext, data)[0]) == 2
+    monkeypatch.setattr("app.ingest.MAX_CELLS", 3)
+    for ext, data in samples.items():
+        with pytest.raises(HTTPException) as error:
+            parse("table." + ext, data)
+        assert error.value.status_code == 413 and "3 cells" in error.value.detail
+    monkeypatch.setattr("app.ingest.MAX_WORKBOOK_BYTES", 128)
+    with pytest.raises(HTTPException) as error:
+        parse("table.xlsx", samples["xlsx"])
+    assert error.value.status_code == 413 and "Workbook expands" in error.value.detail
+
+
 @pytest.mark.parametrize("value", [1, 0, 1.5, False, ""])
 def test_null_counts(value):
     cols, _, _ = profile({1: {"value": value}, 2: {"value": None}})

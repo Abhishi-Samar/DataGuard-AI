@@ -12,7 +12,7 @@ Use a private environment provided by the operating system or deployment secret 
 | --- | --- |
 | DG_DATABASE_URL | SQLite URL for local use or postgresql+psycopg URL for PostgreSQL |
 | DG_ORIGINS | Exact comma-separated allowed origins. Wildcards discarded. Local default is localhost and 127.0.0.1 on port 5173. |
-| DG_MAX_BYTES | Upload and serialized PostgreSQL import limit. Default 8 MiB. |
+| DG_MAX_BYTES | Upload and serialized PostgreSQL import limit in bytes. Default 10 MiB (10,485,760 bytes). |
 | DG_RPM | Fixed-window request limit per peer IP, per process. Default 120 per minute. |
 | DG_RETENTION_DAYS | Expiry cutoff based on creation time. Default 30 when the maintenance command runs. |
 | DG_SOURCES | JSON object of aliases. Each entry has owner, dsn, schema and table. Server-managed mode only. |
@@ -51,6 +51,18 @@ The Compose default publishes only the loopback API and persists SQLite in a nam
 
 ## Data boundaries
 
-UTF-8 CSV, flat JSON arrays with identical keys, one selected XLSX sheet and flat Parquet are accepted. Numeric-looking CSV strings and original decimal text survive round trips. XLSX formulas, macros and external links are rejected. Dates are analyzed as ISO strings. Limits are 10,000 rows, 100 columns, 100,000 cells, 4,096 characters per cell, 32 MiB expanded input and 8 MiB for revision state. The request envelope permits 64 KiB multipart overhead and 256 KiB for JSON mutation bodies. Spreadsheet exports prefix formula-like text with an apostrophe. Use JSON for lossless scalar comparisons.
+UTF-8 CSV, flat JSON arrays with identical keys, one selected XLSX sheet and flat Parquet are accepted. Numeric-looking CSV strings and original decimal text survive round trips. XLSX formulas, macros and external links are rejected. Dates are analyzed as ISO strings. Spreadsheet exports prefix formula-like text with an apostrophe. Use JSON for lossless scalar comparisons.
+
+| Limit | Default |
+| --- | --- |
+| Uploaded file | 10 MiB plus a separate 64 KiB allowance for the multipart request |
+| Data rows and columns | 250,000 rows, excluding the header, and 100 columns |
+| Cells | 2,000,000 per table and 4,096 characters per cell |
+| Decoded values | 32 MiB in total |
+| XLSX archive | 512 entries and 96 MiB of uncompressed workbook content across all sheets |
+| Parquet row groups | 32 MiB of uncompressed data in total |
+| JSON mutation requests and revision state | 256 KiB per request and 8 MiB of revision state |
+
+For HTTP 413, read the response detail. A 20-column table reaches the cell limit at 100,000 rows even when the file is small. Split the rows or select fewer columns. For a byte error, check the backend process's DG_MAX_BYTES setting and restart it after changes. A reverse proxy must also allow the file plus multipart overhead. With the defaults, allow a request body of at least 10,551,296 bytes. A proxy that blocks a request before FastAPI receives it may return its own error page.
 
 Never load exported joblib files from untrusted sources. Keep training artifacts separate from uploads. Native parsers and memory-heavy workloads require sandboxing and resource monitoring on any shared deployment. These safeguards alone do not establish production security.

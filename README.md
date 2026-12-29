@@ -83,4 +83,6 @@ Run `docker compose up --build -d --wait` and create an account with `docker com
 
 ## Limits
 
-The initial release targets 10,000 rows and 100,000 cells per table. Analysis is synchronous. Similarity checks use lexical blocking, and domain constraints need an explicit reference or human review. Grouped holdouts cannot establish that manually edited data is free of leakage. Large-scale jobs, independently labeled error benchmarks, live external LLM testing and browser verification of Antigravity's implementation remain separate milestones. Screenshots belong here only after that review.
+Uploads accept up to 10 MiB by default. Each table can have up to 250,000 data rows, 100 columns and 2,000,000 cells. These limits apply independently. A file can also exceed the expansion limits for compressed data. See [upload limits and HTTP 413 troubleshooting](docs/OPERATIONS.md#data-boundaries).
+
+Analysis is synchronous. Similarity checks use lexical blocking, and domain constraints need an explicit reference or human review. Grouped holdouts cannot establish that manually edited data is free of leakage. Large-scale jobs, independently labeled error benchmarks and live external LLM testing remain separate milestones.

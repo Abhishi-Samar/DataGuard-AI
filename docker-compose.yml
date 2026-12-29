@@ -9,7 +9,7 @@ services:
     environment:
       DG_DATABASE_URL: ${DG_DATABASE_URL:-sqlite:////var/lib/dataguard/dataguard.sqlite}
       DG_ORIGINS: ${DG_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
-      DG_MAX_BYTES: ${DG_MAX_BYTES:-8388608}
+      DG_MAX_BYTES: ${DG_MAX_BYTES:-10485760}
       DG_RPM: ${DG_RPM:-120}
       DG_RETENTION_DAYS: ${DG_RETENTION_DAYS:-30}
     volumes:

@@ -17,18 +17,41 @@ import pyarrow.parquet as pq
 from fastapi import HTTPException
 from psycopg import sql
 
-MAX_ROWS, MAX_COLUMNS, MAX_CELLS = 10000, 100, 100000
+DEFAULT_MAX_BYTES = 10 * 1024**2
+MAX_ROWS, MAX_COLUMNS, MAX_CELLS = 250_000, 100, 2_000_000
 MAX_EXPANDED = 32 * 1024**2
+# Worksheet XML includes tags and addresses in addition to the decoded cell values.
+MAX_WORKBOOK_BYTES = 96 * 1024**2
 INVALID = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
 def budget():
-    return int(os.getenv("DG_MAX_BYTES", 8388608))
+    return int(os.getenv("DG_MAX_BYTES", DEFAULT_MAX_BYTES))
+
+
+def upload_limit_message():
+    return f"File exceeds the upload limit of {budget():,} bytes. Choose a smaller file."
 
 
 def require(ok, message, status=422):
     if not ok:
         raise HTTPException(status, message)
+
+
+def check_dimensions(rows, columns):
+    """Check data rows, excluding headers, for both streamed and pre-sized tables."""
+    if columns > MAX_COLUMNS:
+        raise HTTPException(413, f"Table exceeds {MAX_COLUMNS:,} columns. Select fewer columns.")
+    if rows > MAX_ROWS:
+        raise HTTPException(
+            413, f"Table exceeds {MAX_ROWS:,} data rows. Split the table into files."
+        )
+    if rows * columns > MAX_CELLS:
+        raise HTTPException(
+            413,
+            f"Table exceeds {MAX_CELLS:,} cells. With {columns:,} columns, "
+            f"keep at most {MAX_CELLS // columns:,} data rows per file.",
+        )
 
 
 def cell(value):
@@ -47,7 +70,8 @@ def cell(value):
 
 
 def table(header, records):
-    require(header and len(header) <= MAX_COLUMNS, "Supply 1–100 named columns")
+    require(header, "Supply at least one named column")
+    check_dimensions(0, len(header))
     require(
         all(isinstance(c, str) and c.strip() and len(c) <= 128 and cell(c) for c in header),
         "Invalid column name",
@@ -57,14 +81,10 @@ def table(header, records):
     size = 0
     for row in records:
         require(len(row) == len(header), "Row does not match header")
-        require(
-            len(rows) < MAX_ROWS and (len(rows) + 1) * len(header) <= MAX_CELLS,
-            "Table exceeds row or cell budget",
-            413,
-        )
+        check_dimensions(len(rows) + 1, len(header))
         values = [cell(x) for x in row]
         size += sum(len(str(x).encode()) for x in values)
-        require(size <= MAX_EXPANDED, "Expanded data too large", 413)
+        require(size <= MAX_EXPANDED, "Decoded cell values exceed 32 MiB. Split the table.", 413)
         rows.append(dict(zip(header, values, strict=True)))
     require(rows, "No data rows")
     return rows
@@ -78,7 +98,7 @@ def unique_object(pairs):
 
 def parse(name, raw, sheet=None):
     require(0 < len(raw), "Empty file")
-    require(len(raw) <= budget(), "Upload too large", 413)
+    require(len(raw) <= budget(), upload_limit_message(), 413)
     ext = Path(name).suffix.lower()
     require(
         ext in {".csv", ".xlsx", ".json", ".parquet"}, "Expected CSV, XLSX, JSON or Parquet", 415
@@ -96,6 +116,7 @@ def parse(name, raw, sheet=None):
                 "Expected a nonempty list of objects",
             )
             names = list(records[0])
+            check_dimensions(len(records), len(names))
             require(
                 all(isinstance(row, dict) and row.keys() == records[0].keys() for row in records),
                 "Inconsistent JSON schema",
@@ -104,9 +125,11 @@ def parse(name, raw, sheet=None):
         elif ext == ".xlsx":
             with ZipFile(io.BytesIO(raw)) as archive:
                 require(
-                    len(archive.infolist()) <= 512
-                    and sum(i.file_size for i in archive.infolist()) <= MAX_EXPANDED,
-                    "Workbook exceeds expansion limit",
+                    len(archive.infolist()) <= 512, "Workbook exceeds 512 archive entries.", 413
+                )
+                require(
+                    sum(i.file_size for i in archive.infolist()) <= MAX_WORKBOOK_BYTES,
+                    "Workbook expands beyond 96 MiB. Export the selected sheet as CSV.",
                     413,
                 )
                 require(
@@ -124,11 +147,7 @@ def parse(name, raw, sheet=None):
                 sheet = sheet or sheets[0]
                 require(sheet in sheets, "Unknown sheet")
                 ws = book[sheet]
-                require(
-                    (ws.max_column or 1) <= MAX_COLUMNS and (ws.max_row or 1) <= MAX_ROWS + 1,
-                    "Workbook dimensions too large",
-                    413,
-                )
+                check_dimensions((ws.max_row or 1) - 1, ws.max_column or 1)
                 ws.reset_dimensions()
 
                 def values():
@@ -151,13 +170,11 @@ def parse(name, raw, sheet=None):
                 arrow_extensions_enabled=False,
             )
             meta = source.metadata
+            check_dimensions(meta.num_rows, meta.num_columns)
             require(
-                meta.num_columns <= MAX_COLUMNS
-                and meta.num_rows <= MAX_ROWS
-                and meta.num_columns * meta.num_rows <= MAX_CELLS
-                and sum(meta.row_group(i).total_byte_size for i in range(meta.num_row_groups))
+                sum(meta.row_group(i).total_byte_size for i in range(meta.num_row_groups))
                 <= MAX_EXPANDED,
-                "Parquet exceeds limits",
+                "Parquet expands beyond 32 MiB. Split the table.",
                 413,
             )
             names = source.schema_arrow.names

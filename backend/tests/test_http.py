@@ -40,6 +40,38 @@ def upload(c, raw=demo):
     return base + "/" + r.json()["id"]
 
 
+@pytest.mark.parametrize("mib", [1, 5, 10])
+def test_large_csv_upload(client, monkeypatch, mib):
+    """Exercise multipart spooling, storage and paging past the former row and cell limits."""
+    monkeypatch.delenv("DG_MAX_BYTES", raising=False)
+    count = 16_384
+    header = b"id,a,b,c,d,e,notes\n"
+    width, extra = divmod(mib * 1024**2 - len(header), count)
+    raw = bytearray(header)
+    for i in range(count):
+        line = f"{i:05d},a,b,c,d,e,".encode()
+        raw.extend(line.ljust(width + (i < extra) - 1, b"x") + b"\n")
+    assert len(raw) == mib * 1024**2
+    path = upload(client, bytes(raw))
+    page = client.get(path + "/rows", params={"offset": count - 1, "limit": 1}).json()
+    assert page["total"] == count
+    assert page["items"][0]["values"]["id"] == str(count - 1)
+
+
+def test_upload_limits_explain_rejection(client, monkeypatch):
+    monkeypatch.setenv("DG_MAX_BYTES", "1024")
+    # Check both file validation and the request envelope, including multipart overhead.
+    for size in (1025, 1024 + 65536 + 1):
+        r = client.post(base, files={"file": ("upload.csv", b"x" * size)})
+        assert r.status_code == 413 and "1,024 bytes" in r.json()["detail"]
+    monkeypatch.setattr("app.ingest.MAX_ROWS", 2)
+    monkeypatch.setattr("app.ingest.MAX_CELLS", 3)
+    for raw, reason in [(b"a\n1\n2\n3", "2 data rows"), (b"a,b\n1,2\n3,4", "3 cells")]:
+        r = client.post(base, files={"file": ("upload.csv", raw)})
+        assert r.status_code == 413 and reason in r.json()["detail"]
+    assert client.get(base).json() == []
+
+
 def test_journey(client):
     c = client
     assert c.get("/health").json() == {"status": "ok"}

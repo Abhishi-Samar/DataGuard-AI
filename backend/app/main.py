@@ -15,7 +15,7 @@ from starlette.exceptions import HTTPException as StarletteError
 
 from .api import create_api
 from .db import engine
-from .ingest import budget
+from .ingest import budget, upload_limit_message
 from .service import Service
 
 
@@ -50,16 +50,18 @@ class Limits:
             "authorization", ""
         ).lower().startswith("bearer "):
             return await error(401, "Bearer token required")
-        if scope["method"] == "POST" and scope["path"] == "/api/v1/datasets":
+        upload = scope["method"] == "POST" and scope["path"] == "/api/v1/datasets"
+        if upload:
             # Reject invalid upload credentials before multipart parsing and spooling.
             try:
                 await run_in_threadpool(self.service.authenticate, headers["authorization"][7:])
             except HTTPException:
                 return await error(401, "Invalid bearer token")
-        limit = budget() + 65536 if scope["path"] == "/api/v1/datasets" else 262144
+        limit = budget() + 65536 if upload else 262144
+        detail = upload_limit_message() if upload else "Request exceeds 256 KiB."
         length = headers.get("content-length", "0")
         if len(length) > 16 or not length.isascii() or not length.isdigit() or int(length) > limit:
-            return await error(413, "Request too large")
+            return await error(413, detail)
         received = 0
 
         async def bounded():
@@ -67,7 +69,7 @@ class Limits:
             message = await receive()
             received += len(message.get("body", b""))
             if received > limit:
-                raise HTTPException(413, "Request too large")
+                raise HTTPException(413, detail)
             return message
 
         async def secure(message):
