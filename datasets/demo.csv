@@ -1,0 +1,11 @@
+order_id,customer,city,state,quantity,price,total,start_date,end_date,status
+O001,Anita Sharma,Jaipur,Rajasthan,2,120,240,2026-01-01,2026-01-03,paid
+O002,Kiran Rao,Udaipur,Rajasthan,3,50,155,2026-01-03,2026-01-09,paid
+O003,Neha Jain,Jaipur,Rajasthan,1,,65,2026-01-10,2026-01-08,pending
+O004,Sunil Das,Jaipur,Rajasthan,4,20,80,2026-01-04,2026-01-07,PAID
+O004,Sunil Das,Jaipur,Rajasthan,4,20,80,2026-01-04,2026-01-07,PAID
+O005,Anita Sharm,Jaipur,Gujarat,2,120,240,2026-01-02,2026-01-05,paid
+O006,Joy Thomas,Banswara,Rajasthan,2,90,180,2026-01-06,2026-01-08,pending
+O007,Asha Lal,Jaipur,Rajasthan,300,70,21000,2026-01-07,2026-01-08,paid
+O008,Ajay Jain,Udaipur,Rajasthan,3,45,135,2026-01-08,2026-01-11,paid
+O009,Siya Roy,Jaipur,Rajasthan,1,60,60,2026-01-09,2026-01-12,paid

@@ -1,0 +1,6 @@
+# Dataset register
+
+- [Wine, UCI](https://archive.ics.uci.edu/dataset/109/wine), S. Aeberhard and M. Forina (1992), [DOI](https://doi.org/10.24432/C5PC7J), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Redistribution and adaptation with attribution. Use sklearn.datasets.load_wine from the pinned installation. 178 rows, 13 chemical measurements and three cultivars. Cultivar is used for stratification only. The benchmark standardizes values and adds synthetic spikes. No original error labels are assumed.
+- demo.csv is a project-authored fictional order table of 10 rows with 10 fields. It contains a duplicate, missing price, formula discrepancy, date order, unusual quantity and inconsistent labels. No real customer records. Reuse under the project license.
+- training/corrupt.py creates fictional orders with six fields. The default produces 100 clean rows, 105 dirty rows and a separate table of injected changes. The local files are ignored by Git.
+- Considered the [Raha benchmarks](https://github.com/BigDaMa/raha/tree/master/datasets) and [HoloClean](https://github.com/HoloClean/holoclean). Dataset-specific redistribution terms and provenance were not verified here. No records or results from these sources are included.

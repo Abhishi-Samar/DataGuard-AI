@@ -1,0 +1,4 @@
+-r requirements.txt
+torch==2.8.0
+shap==0.50.0
+joblib==1.5.3

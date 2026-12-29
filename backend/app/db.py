@@ -51,7 +51,9 @@ events = Table(
 
 def engine():
     db = create_engine(
-        os.getenv("DG_DATABASE_URL", "sqlite:///./dataguard.sqlite"), pool_pre_ping=True
+        os.getenv("DG_DATABASE_URL", "sqlite:///./dataguard.sqlite"),
+        pool_pre_ping=True,
+        hide_parameters=True,
     )
     if db.dialect.name == "sqlite":
 
