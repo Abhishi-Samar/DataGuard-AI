@@ -52,13 +52,13 @@ export function QualityGauge({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="tabular-nums text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+        <span className="tabular-nums text-[1.65rem] font-bold tracking-tight text-slate-900 dark:text-white">
           {formatScore(score)}
         </span>
         <span className="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
           / 100
         </span>
-        {originalScore !== undefined && Math.abs(delta) >= 0.05 && (
+        {originalScore !== undefined && Math.abs(delta) >= 0.005 && (
           <span
             className={`mt-0.5 tabular-nums text-[11px] font-semibold ${
               delta > 0 ? 'text-teal-600 dark:text-teal-400' : 'text-rose-600 dark:text-rose-400'

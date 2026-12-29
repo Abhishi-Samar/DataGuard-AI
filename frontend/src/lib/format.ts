@@ -11,14 +11,14 @@ export function formatNumber(value: number | null | undefined, digits = 2): stri
 
 export function formatScore(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-  return value.toFixed(1);
+  return value.toFixed(2);
 }
 
 export function formatDelta(current: number, original: number, suffix = ''): string {
   const diff = current - original;
-  if (Math.abs(diff) < 0.05) return `0.0${suffix}`;
+  if (Math.abs(diff) < 0.005) return `0.00${suffix}`;
   const sign = diff > 0 ? '+' : '';
-  return `${sign}${diff.toFixed(1)}${suffix}`;
+  return `${sign}${diff.toFixed(2)}${suffix}`;
 }
 
 export function formatPercent(ratio: number | null | undefined, digits = 1): string {

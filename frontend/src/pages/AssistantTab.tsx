@@ -247,8 +247,8 @@ export function AssistantTab() {
                   className="mt-0.5 accent-amber-600"
                 />
                 <span>
-                  I consent to send a summary of this dataset revision to Groq for this single
-                  question only.
+                  I consent to send aggregate quality diagnostics (numeric counts and score only —
+                  no raw rows) to Groq for this single question only.
                 </span>
               </label>
             )}

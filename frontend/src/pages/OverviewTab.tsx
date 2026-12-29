@@ -87,7 +87,7 @@ export function OverviewTab() {
             <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
               {formatScore(analysis.original_quality.score)}
             </span>{' '}
-            {Math.abs(scoreDelta) >= 0.05 && (
+            {Math.abs(scoreDelta) >= 0.005 && (
               <span
                 className={
                   scoreDelta > 0
