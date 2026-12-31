@@ -2,7 +2,7 @@
 
 **Review and correct tabular data with evidence for every recommendation.** The API keeps an immutable source, profiles the table, flags possible issues, and applies only approved changes. It also measures ML readiness and exports the reviewed data, audit history and an HTML report.
 
-The 2.0 backend is in [PR #5](https://github.com/Abhishi-Samar/DataGuard-AI/pull/5) against develop. Antigravity owns the frontend. See [status](STATUS.md), [roadmap](ROADMAP.md) and [contributing](CONTRIBUTING.md).
+The 2.0 backend is in [PR #5](https://github.com/Abhishi-Samar/DataGuard-AI/pull/5), the 2.0 frontend is in [PR #6](https://github.com/Abhishi-Samar/DataGuard-AI/pull/6), and the combined release candidate is in [PR #7](https://github.com/Abhishi-Samar/DataGuard-AI/pull/7) against `develop`. See [status](STATUS.md), [roadmap](ROADMAP.md), [contributing](CONTRIBUTING.md) and [frontend notes](frontend/FRONTEND_NOTES.md).
 
 ## DataGuard AI 2.0
 
@@ -13,7 +13,54 @@ Run `python scripts/demo_v2.py` after installing backend requirements. The demo 
 - Inspect detector votes and feature effects on existing issues. Submit feedback independently of review decisions.
 - Ask supported questions or send typed plans. Retrieve grounded result tables, local charts and CSV or JSON exports.
 
-See [acceptance criteria](docs/V2_SPEC.md), [v2 API handoff](docs/V2_API_HANDOFF.md), [operating limits and examples](docs/V2_RUNTIME.md), [measured results](evaluation/V2.md) and [Windows upgrade](docs/V2_LOCAL.md). The existing UI targets v1. Antigravity's v2 screens remain a separate integration step.
+See [acceptance criteria](docs/V2_SPEC.md), [v2 API handoff](docs/V2_API_HANDOFF.md), [operating limits and examples](docs/V2_RUNTIME.md), [measured results](evaluation/V2.md) and [Windows upgrade](docs/V2_LOCAL.md). Both the v1 and v2 UI workflows are implemented in `frontend/` and verified end-to-end against the real `integration/v2-rc` API (`24/24` live API checks passed).
+
+## Frontend (React + TypeScript)
+
+The web app lives in `frontend/` and connects to both `/api/v1` (16 operations) and `/api/v2` (28 operations) using generated OpenAPI TypeScript clients (`src/api/generated.ts` and `src/api/generated-v2.ts`).
+
+| Stack | Role |
+| --- | --- |
+| React 19, TypeScript 5.7, Vite 6, Tailwind CSS v4 | Responsive SPA with light/dark mode and accessible focus states |
+| TanStack Query v5 & Table v8 | Owner-isolated caching (`sessionEpoch`), 2.5s async job polling, server-paged grid |
+| Recharts v2 & React Flow (`@xyflow/react`) | Quality charts, histograms, structured NL charts, relationship graphs, pipeline DAG canvas |
+| `openapi-typescript` v7 & Vitest | Generated contract types and unit/component tests |
+
+### Run the frontend locally
+
+```sh
+cd frontend
+npm install
+cp .env.example .env   # optional; defaults VITE_API_BASE_URL=http://127.0.0.1:8000
+npm run dev
+```
+
+Open `http://localhost:5173`, click **Connect token**, and paste your personal bearer token from `local.token` (kept strictly in browser memory — never stored in `localStorage`, cookies, or Git).
+
+### Application routes
+
+- **`/`** — Landing page with live `/health` status and theme toggle
+- **`/dashboard`** — Owner-scoped dataset list, KPIs, file/PostgreSQL import modal, delete confirmations
+- **`/datasets/:id/*`** — Full v1 workspace: Overview, Workspace, Profile & EDA, Issue Review (with v2 **Explain & feedback** drawer), ML Readiness, Assistant, Audit History, Rules & Weights, Reports & Export
+- **`/relationships`** — Cross-dataset groups (2–6 tables), schema comparison matrix, React Flow graph (confirmed vs suggested), composite keys, fuzzy threshold, evidence inspector, CSV/JSON export
+- **`/pipelines`** — Drag-and-drop palette (all 13 ops), React Flow DAG canvas + accessible Step List, templates, versioned saves, dry-run preview, before/after quality chart, schedules, JSON/Python recipes, explicit approval modal
+- **`/assistant`** — Local natural language exploration and structured query plan builder with safe dynamic charts (`bar`, `line`, `scatter`, `histogram`), data-table toggle, and CSV/JSON downloads
+- **`/history`** — Unified v2 job history with live polling, cancel/retry controls, and dataset audit/export links
+- **`/settings`** — API connectivity (`/health` and `/api/v2`), light/dark mode, and in-memory token session controls
+
+### Frontend checks
+
+```sh
+cd frontend
+npm run api:types      # regenerate v1 types from ../contracts/openapi.json
+npm run api:types:v2   # regenerate v2 types from ../contracts/openapi-v2.json
+npm run typecheck
+npm test
+npm run lint
+npm run build
+```
+
+If connected to a v1-only backend, all v1 features remain fully usable and v2 screens show a graceful notice instead of failing. See [frontend/FRONTEND_NOTES.md](frontend/FRONTEND_NOTES.md) for implementation details and verification notes.
 
 ## Run locally
 
@@ -93,6 +140,22 @@ For the complete suite install CPU PyTorch and set DG_TEST_POSTGRES to a fresh d
 ## Docker and deployment
 
 Run `docker compose up --build -d --wait` and create an account with `docker compose exec api python -m app.admin create analyst` in a private terminal. Use the [operations guide](docs/OPERATIONS.md) for environment variables, key rotation, retention, remote database access and deployment boundaries. The API and database run locally without a paid service.
+
+## Environment configuration
+
+Keep secrets and real credentials strictly in local files outside Git (or gitignored `.env` files). Only template keys are committed in `.env.example` and `frontend/.env.example`.
+
+| Variable | Scope | Default | Purpose |
+| --- | --- | --- | --- |
+| `DG_DATABASE_URL` | Backend | `sqlite:///./dataguard.sqlite` | SQLite path or `postgresql+psycopg://` DSN |
+| `DG_ORIGINS` | Backend | `http://localhost:5173,http://127.0.0.1:5173` | Allowed CORS origins |
+| `DG_MAX_BYTES` | Backend | `10485760` (10 MiB) | Maximum upload file size |
+| `DG_RPM` | Backend | `120` | Per-minute rate limit |
+| `DG_RETENTION_DAYS` | Backend | `30` | Dataset retention period |
+| `DG_SOURCES` | Backend | `{}` | Allow-listed owner-scoped PostgreSQL sources |
+| `GROQ_API_KEY` | Backend | *(empty)* | Optional external LLM key (disabled in local mode) |
+| `DG_GROQ_MODEL` | Backend | *(empty)* | Optional Groq model name |
+| `VITE_API_BASE_URL` | Frontend | `http://127.0.0.1:8000` | API base URL (never put tokens or server keys in Vite) |
 
 ## Limits
 
