@@ -42,4 +42,14 @@ A sparse overlay preserves originals. An expected version and owner are part of 
 
 ## Where does this design stop scaling?
 
-Analysis is synchronous, recomputes on demand, and keeps a bounded table in memory. Large installations should add per-owner quotas, isolated workers, resumable imports, content-addressed artifacts, durable task status and version-keyed caches. Do not increase row limits without measuring memory and worst-case density behavior.
+V1 analysis is synchronous and keeps a bounded table in memory. V2 adds a database queue, per-owner limits and a local polling worker. Large installations should consider isolated workers, resumable imports, content-addressed artifacts and version-keyed caches. Do not increase row limits without measuring memory and worst-case density behavior.
+
+## How would you explain the four 2.0 decisions?
+
+**Why an index for relationships?** Build a dictionary from typed key tuples to stable row IDs. Probe each child key once. Expected work is linear in the two row counts for one exact link. Repeated keys can imply many-to-many cardinality. Counting matches without expanding every pair avoids inflated sums. A fuzzy block compares up to 32 candidates and can miss matches when the first character changes. Ask the reviewer to confirm the link.
+
+**Why a database queue?** It runs offline, reuses the existing transaction boundary and retains results after restarts. Claim a queued job atomically, release locks before computation and recheck revisions before publishing. A worker crash leaves an expiring lease. Retries have new IDs. Explicit approval creates one new dataset even if two requests race. The trade-off is cooperative cancellation and shared process memory.
+
+**How can a model explain an alert?** Replace one standardized feature by its training mean and measure the change in the fitted detector's score. Correlated features make that intervention approximate. For an autoencoder the feature contributions sum to reconstruction MSE. Explain the result as evidence, never as a calibrated probability. The hybrid caught 36 of 40 injected spikes but only 4 of 40 plausible donor substitutions. This is why domain checks and human review matter.
+
+**How does a question become a number?** Parse a supported phrase, resolve identifiers against the pinned schema and validate a typed plan. Compute with local functions. For North, three observed revenues of 10, 50 and 60 yield 40. Display the executed plan, exclusions, chart fields and dataset revision. Reject ambiguity instead of guessing a join or executing generated SQL.

@@ -2,6 +2,7 @@
 
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
 import pytest
@@ -10,6 +11,8 @@ from alembic.config import Config
 from app.db import engine
 from app.main import make_app
 from app.service import issue_key
+from app.v2.jobs import Workflows
+from app.v2.worker import once
 from fastapi.testclient import TestClient
 
 
@@ -31,7 +34,7 @@ def test_postgres(monkeypatch):
         json.dumps(dict(example=dict(owner="pgowner", dsn=url, schema="public", table="sample"))),
     )
     try:
-        with TestClient(make_app(db)) as client:
+        with TestClient(make_app(db, background=False)) as client:
             base = "/api/v1/datasets"
             client.headers["Authorization"] = "Bearer " + issue_key(db, "pgother")
             assert client.post(base + "/postgres", json={"source": "example"}).status_code == 404
@@ -53,7 +56,25 @@ def test_postgres(monkeypatch):
                 == 200
             )
             assert client.get(path + "/history").json()[0]["changes"][0]["before"] == "A"
+            v = "/api/v2"
+            payload = {"source": {"id": r.json()["id"], "version": 1}, "question": "average price"}
+            job = client.post(v + "/explorations", json=payload)
+            assert job.status_code == 202
+            assert once(Workflows(db))
+            jid = v + "/jobs/" + job.json()["id"]
+            assert client.get(jid + "/rows").json()["items"][0]["values"]["mean"] == pytest.approx(
+                28.95
+            )
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                queued = list(
+                    pool.map(
+                        lambda _: client.post(v + "/explorations", json=payload).status_code,
+                        range(6),
+                    )
+                )
+            assert sorted(queued) == [202] * 4 + [429] * 2
             assert client.delete(path + "?version=1").status_code == 204
+            assert client.get(jid).status_code == 404
     finally:
         db.dispose()
         with psycopg.connect(url) as con:
