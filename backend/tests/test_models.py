@@ -33,3 +33,26 @@ def test_autoencoder(tmp_path):
 def test_corrupt():
     clean, dirty, labels = orders()
     assert len(dirty) == 105 and len(labels.kind.unique()) == 7 and not clean.isna().any().any()
+
+
+def test_native_neural_evidence():
+    pytest.importorskip("torch")
+    frame = pd.DataFrame(np.random.default_rng(42).normal(size=(125, 4)), columns=list("abcd"))
+    trace = dict(row_id=5, detectors={})
+    detect(frame, True, trace=trace)
+    neural = trace["detectors"]["Autoencoder"]
+    assert sum(neural["feature_effects"].values()) == pytest.approx(neural["score"], rel=1e-5)
+    assert neural["flagged"] == (neural["score"] > neural["threshold"])
+
+
+def test_v2_corruptions_and_metrics():
+    from training.evaluate_v2 import inject, metrics
+
+    original = np.arange(1, 201, dtype=float).reshape(50, 4)
+    for kind in ("donor", "decimal"):
+        dirty, y = inject(original, 103, kind)
+        assert y.sum() == 11
+        np.testing.assert_array_equal((dirty != original).sum(axis=1), y)
+        np.testing.assert_array_equal(dirty, inject(original, 103, kind)[0])
+    result = metrics([0, 0, 1, 1], [1, 0, 1, 0])
+    assert result["f1"] == result["false_positive_rate"] == 0.5

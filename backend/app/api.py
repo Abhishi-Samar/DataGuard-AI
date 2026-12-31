@@ -31,6 +31,25 @@ def create_api(service):
     def health() -> s.Health:
         return service.health()
 
+    @api.post("/api/v1/auth/signup", status_code=201)
+    def signup(body: s.SignupRequest) -> s.AuthSession:
+        return service.signup(body.name, body.email, body.password)
+
+    @api.post("/api/v1/auth/login")
+    def login(body: s.LoginRequest) -> s.AuthSession:
+        return service.login(body.email, body.password)
+
+    @api.post("/api/v1/auth/logout", status_code=204)
+    def logout(auth: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> Response:
+        if not auth:
+            raise HTTPException(401, "Bearer token required")
+        service.logout(auth.credentials)
+        return Response(status_code=204)
+
+    @api.get("/api/v1/auth/me")
+    def me(user: User) -> s.AuthUser:
+        return service.me(user)
+
     @api.get(path)
     def datasets(user: User) -> list[s.Dataset]:
         return service.list_datasets(user)

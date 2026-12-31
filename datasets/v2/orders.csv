@@ -1,0 +1,11 @@
+region,account_id,order_id,city,product,revenue,order_date,quantity,price,total
+N,A101,O1,North,Ink,10,2026-01-03,2,5,10
+S,A101,O2,South,Pen,20,2026-01-04,2,10,23
+N,A202,O3,East,Book,30,2026-02-05,3,10,30
+N,A101,O4,North,Pen,50,2026-02-07,5,10,50
+N,A20Z,O5,East,Ink,40,2026-02-08,4,10,40
+N,A202,O6,North,Desk,60,2026-03-02,1,60,60
+W,B300,O7,Coast,Pen,,2026-03-04,3,7,21
+E,,O8,West,Book,70,2026-03-07,7,10,70
+E,Z909,O9,West,Desk,80,2026-04-02,4,20,80
+E,Z909,O9,West,Desk,80,2026-04-02,4,20,80

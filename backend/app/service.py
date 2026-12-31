@@ -1,19 +1,43 @@
 """Owner-scoped persistence. Changes are committed with one compare-and-swap."""
 
 import hashlib
+import hmac
+import re
 import secrets
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from sqlalchemy import delete, insert, select, update
+from sqlalchemy.exc import IntegrityError
 
 from . import analysis, ingest, outputs, revisions
-from .db import accounts, events
+from .db import accounts, events, sessions, user_credentials
 from .db import datasets as ds
 from .ingest import require
 from .profile import missing, number
 from .readiness import assess
+
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+SESSION_DAYS = 7
+
+
+def _hash_password(password: str, salt_hex: str) -> str:
+    derived = hashlib.scrypt(
+        password.encode("utf-8"),
+        salt=bytes.fromhex(salt_hex),
+        n=16384,
+        r=8,
+        p=1,
+        dklen=64,
+    )
+    return derived.hex()
+
+
+def _normalize_email(email: str) -> str:
+    cleaned = email.strip().lower()
+    require(bool(EMAIL_PATTERN.match(cleaned)), "Enter a valid email address", 422)
+    return cleaned
 
 
 def now():
@@ -89,11 +113,139 @@ class Service:
             con.execute(select(accounts.c.id).limit(1))
         return dict(status="ok")
 
-    def authenticate(self, token):
+    def _issue_session(self, con, owner: str) -> tuple[str, str]:
+        token = secrets.token_urlsafe(32)
+        created = datetime.now(UTC)
+        expires = created + timedelta(days=SESSION_DAYS)
+        con.execute(
+            insert(sessions).values(
+                digest=digest(token),
+                owner=owner,
+                created_at=created.isoformat(),
+                expires_at=expires.isoformat(),
+            )
+        )
+        return token, expires.isoformat()
+
+    def signup(self, name: str, email: str, password: str):
+        display_name = name.strip()
+        require(1 <= len(display_name) <= 120, "Enter your display name", 422)
+        normalized = _normalize_email(email)
+        require(8 <= len(password) <= 128, "Password must be 8–128 characters", 422)
+        owner = f"u_{uuid4().hex[:24]}"
+        salt_hex = secrets.token_hex(16)
+        pw_hash = _hash_password(password, salt_hex)
+        # Assign an unused random digest for accounts.digest (API token slot stays non-loginable unless rotated).
+        placeholder_digest = digest(secrets.token_urlsafe(48))
+        created_at = now()
+        try:
+            with self.db.begin() as con:
+                existing = con.scalar(
+                    select(user_credentials.c.owner).where(user_credentials.c.email == normalized)
+                )
+                require(not existing, "An account with this email already exists.", 409)
+                con.execute(insert(accounts).values(id=owner, digest=placeholder_digest))
+                con.execute(
+                    insert(user_credentials).values(
+                        owner=owner,
+                        email=normalized,
+                        display_name=display_name,
+                        password_salt=salt_hex,
+                        password_hash=pw_hash,
+                        created_at=created_at,
+                    )
+                )
+                token, expires_at = self._issue_session(con, owner)
+        except IntegrityError:
+            require(False, "An account with this email already exists.", 409)
+        return dict(
+            token=token,
+            expires_at=expires_at,
+            user=dict(id=owner, email=normalized, name=display_name, kind="account"),
+        )
+
+    def login(self, email: str, password: str):
+        normalized = _normalize_email(email)
+        with self.db.begin() as con:
+            row = (
+                con.execute(
+                    select(
+                        user_credentials.c.owner,
+                        user_credentials.c.email,
+                        user_credentials.c.display_name,
+                        user_credentials.c.password_salt,
+                        user_credentials.c.password_hash,
+                    ).where(user_credentials.c.email == normalized)
+                )
+                .mappings()
+                .first()
+            )
+            if not row:
+                # Burn equal work to resist timing enumeration.
+                _hash_password(password, "00" * 16)
+                require(False, "Invalid email or password.", 401)
+            candidate = _hash_password(password, row["password_salt"])
+            require(
+                hmac.compare_digest(candidate, row["password_hash"]),
+                "Invalid email or password.",
+                401,
+            )
+            # Prune expired sessions for this owner on login.
+            con.execute(
+                delete(sessions).where(
+                    sessions.c.owner == row["owner"],
+                    sessions.c.expires_at <= now(),
+                )
+            )
+            token, expires_at = self._issue_session(con, row["owner"])
+        return dict(
+            token=token,
+            expires_at=expires_at,
+            user=dict(
+                id=row["owner"],
+                email=row["email"],
+                name=row["display_name"],
+                kind="account",
+            ),
+        )
+
+    def logout(self, token: str):
+        with self.db.begin() as con:
+            con.execute(delete(sessions).where(sessions.c.digest == digest(token)))
+
+    def me(self, owner: str):
         with self.db.connect() as con:
-            user = con.scalar(select(accounts.c.id).where(accounts.c.digest == digest(token)))
-        require(user, "Invalid bearer token", 401)
-        return user
+            row = (
+                con.execute(
+                    select(
+                        user_credentials.c.owner,
+                        user_credentials.c.email,
+                        user_credentials.c.display_name,
+                    ).where(user_credentials.c.owner == owner)
+                )
+                .mappings()
+                .first()
+            )
+        if row:
+            return dict(
+                id=row["owner"], email=row["email"], name=row["display_name"], kind="account"
+            )
+        return dict(id=owner, email=None, name=owner, kind="api_token")
+
+    def authenticate(self, token):
+        tok_digest = digest(token)
+        with self.db.connect() as con:
+            user = con.scalar(select(accounts.c.id).where(accounts.c.digest == tok_digest))
+            if user:
+                return user
+            session_owner = con.scalar(
+                select(sessions.c.owner).where(
+                    sessions.c.digest == tok_digest,
+                    sessions.c.expires_at > now(),
+                )
+            )
+        require(session_owner, "Invalid or expired credentials", 401)
+        return session_owner
 
     def get(self, user, id):
         with self.db.connect() as con:
@@ -117,7 +269,7 @@ class Service:
     def dataset(self, user, id):
         return summary(self.get(user, id))
 
-    def store(self, user, name, raw, rows, sheets, sheet):
+    def store(self, user, name, raw, rows, sheets, sheet, *, connection=None):
         require(0 < len(name) <= 255 and not ingest.INVALID.search(name), "Invalid name")
         d = dict(
             id=str(uuid4()),
@@ -133,8 +285,11 @@ class Service:
             nrows=len(rows),
             state=dict(work=revisions.initial(), undo=[], redo=[]),
         )
-        with self.db.begin() as con:
-            con.execute(insert(ds).values(**d))
+        if connection is None:
+            with self.db.begin() as con:
+                con.execute(insert(ds).values(**d))
+        else:
+            connection.execute(insert(ds).values(**d))
         return summary(d)
 
     def upload(self, user, file, sheet):
@@ -147,8 +302,13 @@ class Service:
         return self.store(user, source, raw, records, [], None)
 
     def delete(self, user, id, version):
-        self.get(user, id)
-        with self.db.begin() as con:
+        from .v2.store import purge, transaction
+
+        with transaction(self.db, user) as con:
+            current = con.scalar(select(ds.c.version).where(scope(user, id)).with_for_update())
+            require(current is not None, "Dataset not found", 404)
+            require(current == version, "Refresh before deleting", 409)
+            purge(con, [id])
             require(
                 con.execute(delete(ds).where(scope(user, id), ds.c.version == version)).rowcount
                 == 1,

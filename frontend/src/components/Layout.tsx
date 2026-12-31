@@ -6,6 +6,7 @@ import {
   Bot,
   ChevronRight,
   Download,
+  GitFork,
   History,
   KeyRound,
   LayoutDashboard,
@@ -13,11 +14,13 @@ import {
   Menu,
   Moon,
   Plus,
+  Settings,
   Settings2,
   ShieldCheck,
   Sparkles,
   Sun,
   Table2,
+  Workflow,
   Wrench,
   X,
 } from 'lucide-react';
@@ -46,7 +49,7 @@ export function AppShell({
   onOpenImport: () => void;
 }) {
   const { theme, toggleTheme } = useTheme();
-  const { isAuthenticated, openTokenGate, clearToken } = useAuth();
+  const { isAuthenticated, user, openTokenGate, clearToken } = useAuth();
   const { datasetId } = useParams();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -113,6 +116,46 @@ export function AppShell({
           >
             <LayoutDashboard className="h-4 w-4 shrink-0 text-indigo-400" />
             <span>Dashboard</span>
+          </NavLink>
+          <NavLink
+            to="/relationships"
+            className={navClass}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <GitFork className="h-4 w-4 shrink-0 text-teal-400" />
+            <span>Relationships</span>
+          </NavLink>
+          <NavLink
+            to="/pipelines"
+            className={navClass}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <Workflow className="h-4 w-4 shrink-0 text-blue-400" />
+            <span>Pipelines</span>
+          </NavLink>
+          <NavLink
+            to="/assistant"
+            className={navClass}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <Bot className="h-4 w-4 shrink-0 text-violet-400" />
+            <span>Analytics Assistant</span>
+          </NavLink>
+          <NavLink
+            to="/history"
+            className={navClass}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <History className="h-4 w-4 shrink-0 text-slate-400" />
+            <span>Reports & History</span>
+          </NavLink>
+          <NavLink
+            to="/settings"
+            className={navClass}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <Settings className="h-4 w-4 shrink-0 text-slate-400" />
+            <span>Settings</span>
           </NavLink>
           <button
             type="button"
@@ -259,7 +302,17 @@ export function AppShell({
                   <span className="truncate font-medium text-slate-900 dark:text-slate-100">
                     {datasetId
                       ? datasets.find((d) => d.id === datasetId)?.name || 'Dataset'
-                      : 'Workspace'}
+                      : location.pathname.startsWith('/relationships')
+                        ? 'Relationships'
+                        : location.pathname.startsWith('/pipelines')
+                          ? 'Pipelines'
+                          : location.pathname.startsWith('/assistant')
+                            ? 'Analytics Assistant'
+                            : location.pathname.startsWith('/history')
+                              ? 'Reports & History'
+                              : location.pathname.startsWith('/settings')
+                                ? 'Settings'
+                                : 'Workspace'}
                   </span>
                 </>
               )}
@@ -279,35 +332,48 @@ export function AppShell({
             {isAuthenticated ? (
               <div className="flex shrink-0 items-center gap-1.5">
                 <Badge tone="teal" dot className="hidden md:inline-flex">
-                  Token active
+                  {user?.name || 'Signed in'}
                 </Badge>
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={openTokenGate}
-                  aria-label="Manage bearer token"
+                  onClick={() => openTokenGate('login')}
+                  aria-label="Switch account"
                   className="shrink-0"
                 >
                   <KeyRound className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Token</span>
+                  <span className="hidden sm:inline">Account</span>
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={clearToken}
-                  aria-label="Clear token from memory"
-                  title="Forget token"
+                  aria-label="Sign out"
+                  title="Sign out"
                   className="shrink-0 px-2"
                 >
                   <LogOut className="h-4 w-4" />
                 </Button>
               </div>
             ) : (
-              <Button size="sm" variant="primary" onClick={openTokenGate} className="shrink-0">
-                <KeyRound className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Connect token</span>
-                <span className="sm:hidden">Token</span>
-              </Button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => openTokenGate('login')}
+                  className="hidden shrink-0 sm:inline-flex"
+                >
+                  Sign in
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => openTokenGate('signup')}
+                  className="shrink-0"
+                >
+                  <span>Sign up</span>
+                </Button>
+              </div>
             )}
           </div>
         </header>

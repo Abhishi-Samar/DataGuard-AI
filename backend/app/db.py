@@ -15,12 +15,32 @@ from sqlalchemy import (
     event,
 )
 
+from .v2.schema import tables
+
 metadata = MetaData()
 accounts = Table(
     "accounts",
     metadata,
     Column("id", String(64), primary_key=True),
     Column("digest", String(64), nullable=False, unique=True),
+)
+user_credentials = Table(
+    "user_credentials",
+    metadata,
+    Column("owner", ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True),
+    Column("email", String(254), nullable=False, unique=True, index=True),
+    Column("display_name", String(120), nullable=False),
+    Column("password_salt", String(64), nullable=False),
+    Column("password_hash", String(128), nullable=False),
+    Column("created_at", String(40), nullable=False),
+)
+sessions = Table(
+    "sessions",
+    metadata,
+    Column("digest", String(64), primary_key=True),
+    Column("owner", ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("created_at", String(40), nullable=False),
+    Column("expires_at", String(40), nullable=False, index=True),
 )
 datasets = Table(
     "datasets",
@@ -62,3 +82,6 @@ def engine():
             conn.execute("PRAGMA foreign_keys=ON")
 
     return db
+
+
+resources, pipeline_versions, jobs, references, schedules, feedback, audit = tables(metadata)

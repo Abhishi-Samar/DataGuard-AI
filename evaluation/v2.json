@@ -1,0 +1,349 @@
+{
+  "source": "UCI Wine via sklearn.datasets.load_wine",
+  "seed": 42,
+  "deep": true,
+  "folds": [
+    {
+      "train": 106,
+      "validation": 36,
+      "test": 36,
+      "thresholds": {
+        "IsolationForest": 0.5114043951717018,
+        "LOF": 1.3124310597264726,
+        "DBSCAN": 3.358749328936793,
+        "Autoencoder": 0.7812276110053062,
+        "Z": 3.0,
+        "MAD": 3.5,
+        "IQR": 1.5
+      }
+    },
+    {
+      "train": 106,
+      "validation": 36,
+      "test": 36,
+      "thresholds": {
+        "IsolationForest": 0.5251127714187022,
+        "LOF": 1.2876766520745806,
+        "DBSCAN": 3.354655464449386,
+        "Autoencoder": 0.5601597726345062,
+        "Z": 3.0,
+        "MAD": 3.5,
+        "IQR": 1.5
+      }
+    },
+    {
+      "train": 106,
+      "validation": 36,
+      "test": 36,
+      "thresholds": {
+        "IsolationForest": 0.5259368174453197,
+        "LOF": 1.4505623127506158,
+        "DBSCAN": 3.2935022307949495,
+        "Autoencoder": 0.4246257580816746,
+        "Z": 3.0,
+        "MAD": 3.5,
+        "IQR": 1.5
+      }
+    },
+    {
+      "train": 107,
+      "validation": 36,
+      "test": 35,
+      "thresholds": {
+        "IsolationForest": 0.5478474524770192,
+        "LOF": 1.6364632786533426,
+        "DBSCAN": 3.2633022050294627,
+        "Autoencoder": 0.8133506551384926,
+        "Z": 3.0,
+        "MAD": 3.5,
+        "IQR": 1.5
+      }
+    },
+    {
+      "train": 107,
+      "validation": 36,
+      "test": 35,
+      "thresholds": {
+        "IsolationForest": 0.533812373669522,
+        "LOF": 1.2403374742825461,
+        "DBSCAN": 3.437011187710794,
+        "Autoencoder": 0.4404773823916912,
+        "Z": 3.0,
+        "MAD": 3.5,
+        "IQR": 1.5
+      }
+    }
+  ],
+  "results": {
+    "spike": {
+      "IsolationForest": {
+        "tn": 128,
+        "fp": 10,
+        "fn": 32,
+        "tp": 8,
+        "precision": 0.4444444444444444,
+        "recall": 0.2,
+        "f1": 0.27586206896551724,
+        "false_positive_rate": 0.07246376811594203,
+        "mean_fold_ap": 0.6001683808341417
+      },
+      "LOF": {
+        "tn": 131,
+        "fp": 7,
+        "fn": 5,
+        "tp": 35,
+        "precision": 0.8333333333333334,
+        "recall": 0.875,
+        "f1": 0.8536585365853658,
+        "false_positive_rate": 0.050724637681159424,
+        "mean_fold_ap": 0.9348015873015871
+      },
+      "DBSCAN": {
+        "tn": 132,
+        "fp": 6,
+        "fn": 4,
+        "tp": 36,
+        "precision": 0.8571428571428571,
+        "recall": 0.9,
+        "f1": 0.8780487804878049,
+        "false_positive_rate": 0.043478260869565216,
+        "mean_fold_ap": 0.9164529220779221
+      },
+      "Autoencoder": {
+        "tn": 132,
+        "fp": 6,
+        "fn": 3,
+        "tp": 37,
+        "precision": 0.8604651162790697,
+        "recall": 0.925,
+        "f1": 0.891566265060241,
+        "false_positive_rate": 0.043478260869565216,
+        "mean_fold_ap": 0.9411210317460318
+      },
+      "Z": {
+        "tn": 129,
+        "fp": 9,
+        "fn": 6,
+        "tp": 34,
+        "precision": 0.7906976744186046,
+        "recall": 0.85,
+        "f1": 0.8192771084337349,
+        "false_positive_rate": 0.06521739130434782,
+        "mean_fold_ap": 0.9240250721500722
+      },
+      "MAD": {
+        "tn": 129,
+        "fp": 9,
+        "fn": 8,
+        "tp": 32,
+        "precision": 0.7804878048780488,
+        "recall": 0.8,
+        "f1": 0.7901234567901234,
+        "false_positive_rate": 0.06521739130434782,
+        "mean_fold_ap": 0.8561694677871149
+      },
+      "IQR": {
+        "tn": 125,
+        "fp": 13,
+        "fn": 4,
+        "tp": 36,
+        "precision": 0.7346938775510204,
+        "recall": 0.9,
+        "f1": 0.8089887640449438,
+        "false_positive_rate": 0.09420289855072464,
+        "mean_fold_ap": 0.8941508491508492
+      },
+      "Hybrid": {
+        "tn": 131,
+        "fp": 7,
+        "fn": 4,
+        "tp": 36,
+        "precision": 0.8372093023255814,
+        "recall": 0.9,
+        "f1": 0.8674698795180723,
+        "false_positive_rate": 0.050724637681159424,
+        "mean_fold_ap": 0.7960885642135642
+      }
+    },
+    "decimal": {
+      "IsolationForest": {
+        "tn": 128,
+        "fp": 10,
+        "fn": 37,
+        "tp": 3,
+        "precision": 0.23076923076923078,
+        "recall": 0.075,
+        "f1": 0.11320754716981132,
+        "false_positive_rate": 0.07246376811594203,
+        "mean_fold_ap": 0.4220413049600774
+      },
+      "LOF": {
+        "tn": 131,
+        "fp": 7,
+        "fn": 8,
+        "tp": 32,
+        "precision": 0.8205128205128205,
+        "recall": 0.8,
+        "f1": 0.810126582278481,
+        "false_positive_rate": 0.050724637681159424,
+        "mean_fold_ap": 0.9028343549725127
+      },
+      "DBSCAN": {
+        "tn": 132,
+        "fp": 6,
+        "fn": 7,
+        "tp": 33,
+        "precision": 0.8461538461538461,
+        "recall": 0.825,
+        "f1": 0.8354430379746836,
+        "false_positive_rate": 0.043478260869565216,
+        "mean_fold_ap": 0.9132556787082649
+      },
+      "Autoencoder": {
+        "tn": 132,
+        "fp": 6,
+        "fn": 8,
+        "tp": 32,
+        "precision": 0.8421052631578947,
+        "recall": 0.8,
+        "f1": 0.8205128205128205,
+        "false_positive_rate": 0.043478260869565216,
+        "mean_fold_ap": 0.9163478643004506
+      },
+      "Z": {
+        "tn": 129,
+        "fp": 9,
+        "fn": 8,
+        "tp": 32,
+        "precision": 0.7804878048780488,
+        "recall": 0.8,
+        "f1": 0.7901234567901234,
+        "false_positive_rate": 0.06521739130434782,
+        "mean_fold_ap": 0.9074013157894736
+      },
+      "MAD": {
+        "tn": 129,
+        "fp": 9,
+        "fn": 12,
+        "tp": 28,
+        "precision": 0.7567567567567568,
+        "recall": 0.7,
+        "f1": 0.7272727272727273,
+        "false_positive_rate": 0.06521739130434782,
+        "mean_fold_ap": 0.8508954790542674
+      },
+      "IQR": {
+        "tn": 125,
+        "fp": 13,
+        "fn": 6,
+        "tp": 34,
+        "precision": 0.723404255319149,
+        "recall": 0.85,
+        "f1": 0.7816091954022989,
+        "false_positive_rate": 0.09420289855072464,
+        "mean_fold_ap": 0.8816670274170274
+      },
+      "Hybrid": {
+        "tn": 131,
+        "fp": 7,
+        "fn": 7,
+        "tp": 33,
+        "precision": 0.825,
+        "recall": 0.825,
+        "f1": 0.825,
+        "false_positive_rate": 0.050724637681159424,
+        "mean_fold_ap": 0.7294146825396826
+      }
+    },
+    "donor": {
+      "IsolationForest": {
+        "tn": 128,
+        "fp": 10,
+        "fn": 40,
+        "tp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "false_positive_rate": 0.07246376811594203,
+        "mean_fold_ap": 0.27589948237326756
+      },
+      "LOF": {
+        "tn": 131,
+        "fp": 7,
+        "fn": 35,
+        "tp": 5,
+        "precision": 0.4166666666666667,
+        "recall": 0.125,
+        "f1": 0.19230769230769232,
+        "false_positive_rate": 0.050724637681159424,
+        "mean_fold_ap": 0.3210052810849594
+      },
+      "DBSCAN": {
+        "tn": 132,
+        "fp": 6,
+        "fn": 36,
+        "tp": 4,
+        "precision": 0.4,
+        "recall": 0.1,
+        "f1": 0.16,
+        "false_positive_rate": 0.043478260869565216,
+        "mean_fold_ap": 0.3412707866375536
+      },
+      "Autoencoder": {
+        "tn": 132,
+        "fp": 6,
+        "fn": 36,
+        "tp": 4,
+        "precision": 0.4,
+        "recall": 0.1,
+        "f1": 0.16,
+        "false_positive_rate": 0.043478260869565216,
+        "mean_fold_ap": 0.3746304790427697
+      },
+      "Z": {
+        "tn": 129,
+        "fp": 9,
+        "fn": 37,
+        "tp": 3,
+        "precision": 0.25,
+        "recall": 0.075,
+        "f1": 0.11538461538461539,
+        "false_positive_rate": 0.06521739130434782,
+        "mean_fold_ap": 0.24698624762298288
+      },
+      "MAD": {
+        "tn": 129,
+        "fp": 9,
+        "fn": 37,
+        "tp": 3,
+        "precision": 0.25,
+        "recall": 0.075,
+        "f1": 0.11538461538461539,
+        "false_positive_rate": 0.06521739130434782,
+        "mean_fold_ap": 0.2779481111689176
+      },
+      "IQR": {
+        "tn": 125,
+        "fp": 13,
+        "fn": 37,
+        "tp": 3,
+        "precision": 0.1875,
+        "recall": 0.075,
+        "f1": 0.10714285714285714,
+        "false_positive_rate": 0.09420289855072464,
+        "mean_fold_ap": 0.23246366283460534
+      },
+      "Hybrid": {
+        "tn": 131,
+        "fp": 7,
+        "fn": 36,
+        "tp": 4,
+        "precision": 0.36363636363636365,
+        "recall": 0.1,
+        "f1": 0.1568627450980392,
+        "false_positive_rate": 0.050724637681159424,
+        "mean_fold_ap": 0.2731547619047619
+      }
+    }
+  }
+}

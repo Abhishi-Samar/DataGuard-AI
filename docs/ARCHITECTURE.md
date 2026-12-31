@@ -9,3 +9,35 @@ A React + TypeScript Vite client calls a single versioned FastAPI service. The c
 5. Generate report and export from the same revision. Run supervised evaluation independently with split-before-fit preprocessing and distinct labels for synthetic experiments.
 
 This first release targets bounded local datasets and synchronous requests. Prefer a single API worker with CPU limits. Larger workloads require isolated workers, durable jobs and external object storage before raising limits. Treat XLSX/Parquet parsers as untrusted input boundaries. No uploaded model files or executable user expressions.
+
+## 2.0 processing path
+
+FastAPI mounts the v2 router separately so the v1 schema and client remain stable. Short resource writes and feedback are synchronous. Slow workflows persist a typed request before returning HTTP 202. Workers execute outside the write transaction and use fresh version checks before publishing.
+
+```mermaid
+sequenceDiagram
+  participant UI as Client
+  participant API as FastAPI
+  participant DB as SQL database
+  participant W as Worker
+  UI->>API: Submit pinned preview
+  API->>DB: Check ownership and enqueue
+  API-->>UI: Job ID and version
+  W->>DB: Claim and read source versions
+  loop Ordered operations
+    W->>DB: Check cancellation and save progress
+  end
+  W->>DB: Recheck revisions and publish proposal
+  UI->>API: Read result and evidence
+  API-->>UI: Counts and proposed changes
+  UI->>API: Send explicit approval
+  API->>DB: Verify current versions
+  alt Still current
+    API->>DB: Insert derived dataset and audit
+    API-->>UI: New dataset ID
+  else Obsolete proposal
+    API-->>UI: Conflict and refresh
+  end
+```
+
+One polling thread per process keeps installation local. A single process is preferable for SQLite. PostgreSQL permits multiple workers to skip locked jobs. The deadline and cancellation are cooperative. Native operations must return before the worker can stop them. Interrupted work is marked failed on lease expiry. This design provides no hard process memory sandbox. See [limits and recovery](V2_RUNTIME.md).

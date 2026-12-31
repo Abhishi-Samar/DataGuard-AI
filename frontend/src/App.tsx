@@ -11,6 +11,11 @@ import { TokenGateModal } from './components/TokenGate';
 import { ImportModal } from './components/ImportModal';
 import { LandingPage } from './pages/LandingPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { RelationshipsPage } from './pages/RelationshipsPage';
+import { PipelinesPage } from './pages/PipelinesPage';
+import { ExplorePage } from './pages/ExplorePage';
+import { JobsHistoryPage } from './pages/JobsHistoryPage';
+import { AppSettingsPage } from './pages/AppSettingsPage';
 import { DatasetLayout } from './pages/DatasetLayout';
 import { OverviewTab } from './pages/OverviewTab';
 import { WorkspaceTab } from './pages/WorkspaceTab';
@@ -35,6 +40,7 @@ function SessionCacheGuard() {
   const { sessionEpoch } = useAuth();
   const qc = useQueryClient();
   useEffect(() => {
+    void qc.cancelQueries();
     qc.clear();
   }, [sessionEpoch, qc]);
   return null;
@@ -61,6 +67,46 @@ function AppRoutes() {
           element={
             <AppShell onOpenImport={() => openImport()}>
               <DashboardPage onOpenImport={() => openImport()} />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/relationships"
+          element={
+            <AppShell onOpenImport={() => openImport()}>
+              <RelationshipsPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/pipelines"
+          element={
+            <AppShell onOpenImport={() => openImport()}>
+              <PipelinesPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/assistant"
+          element={
+            <AppShell onOpenImport={() => openImport()}>
+              <ExplorePage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/history"
+          element={
+            <AppShell onOpenImport={() => openImport()}>
+              <JobsHistoryPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/settings"
+          element={
+            <AppShell onOpenImport={() => openImport()}>
+              <AppSettingsPage />
             </AppShell>
           }
         />

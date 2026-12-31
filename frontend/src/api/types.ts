@@ -26,5 +26,9 @@ export type Readiness = components['schemas']['Readiness'];
 export type Question = components['schemas']['Question'];
 export type Answer = components['schemas']['Answer'];
 export type ImportSource = components['schemas']['Import'];
+export type SignupRequest = components['schemas']['SignupRequest'];
+export type LoginRequest = components['schemas']['LoginRequest'];
+export type AuthUser = components['schemas']['AuthUser'];
+export type AuthSession = components['schemas']['AuthSession'];
 
 export type ExportFormat = 'csv' | 'xlsx' | 'json' | 'report' | 'issues' | 'history';

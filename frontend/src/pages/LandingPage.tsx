@@ -92,9 +92,16 @@ export function LandingPage() {
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => (isAuthenticated ? navigate('/dashboard') : openTokenGate('login'))}
+            >
+              {isAuthenticated ? 'Dashboard' : 'Sign in'}
+            </Button>
+            <Button
               variant="primary"
               size="sm"
-              onClick={() => (isAuthenticated ? navigate('/dashboard') : openTokenGate())}
+              onClick={() => (isAuthenticated ? navigate('/dashboard') : openTokenGate('signup'))}
             >
               {isAuthenticated ? (
                 <>
@@ -103,7 +110,7 @@ export function LandingPage() {
               ) : (
                 <>
                   <KeyRound className="h-3.5 w-3.5" />
-                  Connect token
+                  Sign up
                 </>
               )}
             </Button>
@@ -144,9 +151,9 @@ export function LandingPage() {
                   Launch dashboard
                   <ArrowRight className="h-4 w-4" />
                 </Button>
-                <Button size="lg" variant="secondary" onClick={openTokenGate}>
+                <Button size="lg" variant="secondary" onClick={() => openTokenGate('signup')}>
                   <KeyRound className="h-4 w-4" />
-                  {isAuthenticated ? 'Switch owner token' : 'Enter personal token'}
+                  {isAuthenticated ? 'Switch account' : 'Create free account'}
                 </Button>
               </div>
 

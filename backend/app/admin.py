@@ -5,7 +5,7 @@ import os
 import re
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from .db import datasets, engine
@@ -16,7 +16,13 @@ def expire(db, days):
     if days < 1:
         raise ValueError("Retention must be at least one day")
     cutoff = (datetime.now(UTC) - timedelta(days=days)).isoformat()
-    with db.begin() as con:
+    from .v2.store import purge, transaction
+
+    with transaction(db) as con:
+        expired = select(datasets.c.id).where(datasets.c.created_at < cutoff)
+        # Lock sources before removing dependent snapshots.
+        list(con.scalars(expired.with_for_update()))
+        purge(con, expired)
         return con.execute(delete(datasets).where(datasets.c.created_at < cutoff)).rowcount
 
 

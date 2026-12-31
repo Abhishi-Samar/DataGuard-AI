@@ -50,3 +50,6 @@ exports/
 reports/
 .vscode/
 .idea/
+
+!datasets/v2/accounts.csv
+!datasets/v2/orders.csv
