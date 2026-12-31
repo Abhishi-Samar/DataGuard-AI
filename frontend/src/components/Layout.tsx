@@ -49,7 +49,7 @@ export function AppShell({
   onOpenImport: () => void;
 }) {
   const { theme, toggleTheme } = useTheme();
-  const { isAuthenticated, openTokenGate, clearToken } = useAuth();
+  const { isAuthenticated, user, openTokenGate, clearToken } = useAuth();
   const { datasetId } = useParams();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -332,35 +332,48 @@ export function AppShell({
             {isAuthenticated ? (
               <div className="flex shrink-0 items-center gap-1.5">
                 <Badge tone="teal" dot className="hidden md:inline-flex">
-                  Token active
+                  {user?.name || 'Signed in'}
                 </Badge>
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={openTokenGate}
-                  aria-label="Manage bearer token"
+                  onClick={() => openTokenGate('login')}
+                  aria-label="Switch account"
                   className="shrink-0"
                 >
                   <KeyRound className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Token</span>
+                  <span className="hidden sm:inline">Account</span>
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={clearToken}
-                  aria-label="Clear token from memory"
-                  title="Forget token"
+                  aria-label="Sign out"
+                  title="Sign out"
                   className="shrink-0 px-2"
                 >
                   <LogOut className="h-4 w-4" />
                 </Button>
               </div>
             ) : (
-              <Button size="sm" variant="primary" onClick={openTokenGate} className="shrink-0">
-                <KeyRound className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Connect token</span>
-                <span className="sm:hidden">Token</span>
-              </Button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => openTokenGate('login')}
+                  className="hidden shrink-0 sm:inline-flex"
+                >
+                  Sign in
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => openTokenGate('signup')}
+                  className="shrink-0"
+                >
+                  <span>Sign up</span>
+                </Button>
+              </div>
             )}
           </div>
         </header>

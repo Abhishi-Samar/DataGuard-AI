@@ -34,12 +34,12 @@ export function JobsHistoryPage() {
       <div className="mx-auto max-w-2xl py-12">
         <EmptyState
           icon={<KeyRound className="h-6 w-6" />}
-          title="Connect your bearer token"
+          title="Sign in to view history"
           description="Job history and dataset audit reports are owner-scoped."
           action={
-            <Button variant="primary" onClick={openTokenGate}>
+            <Button variant="primary" onClick={() => openTokenGate('login')}>
               <KeyRound className="h-4 w-4" />
-              Enter bearer token
+              Sign in
             </Button>
           }
         />

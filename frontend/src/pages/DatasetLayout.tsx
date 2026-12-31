@@ -73,12 +73,12 @@ export function DatasetLayout({
       <div className="mx-auto max-w-2xl py-12">
         <EmptyState
           icon={<KeyRound className="h-6 w-6" />}
-          title="Token required to view dataset"
-          description="Connect your personal bearer token to access this owner-scoped dataset."
+          title="Sign in to view dataset"
+          description="Sign in or create an account to access your owner-scoped dataset."
           action={
-            <Button variant="primary" onClick={openTokenGate}>
+            <Button variant="primary" onClick={() => openTokenGate('login')}>
               <KeyRound className="h-4 w-4" />
-              Enter bearer token
+              Sign in
             </Button>
           }
         />
@@ -93,7 +93,7 @@ export function DatasetLayout({
       <ErrorBanner
         error={datasetQuery.error ?? new Error('Dataset not found.')}
         onRetry={() => void datasetQuery.refetch()}
-        onSignIn={openTokenGate}
+        onSignIn={() => openTokenGate('login')}
       />
     );
   }

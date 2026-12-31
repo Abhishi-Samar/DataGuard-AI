@@ -41,13 +41,18 @@ export function DashboardPage({ onOpenImport }: { onOpenImport: () => void }) {
       <div className="mx-auto max-w-2xl py-12">
         <EmptyState
           icon={<KeyRound className="h-6 w-6" />}
-          title="Connect your personal bearer token"
-          description="Datasets are strictly owner-scoped. Enter your personal token to view, import and review your tables. It stays solely in browser memory."
+          title="Sign in to view your datasets"
+          description="Datasets are strictly owner-scoped. Sign in or create a free account to upload, profile and review your tables."
           action={
-            <Button variant="primary" size="md" onClick={openTokenGate}>
-              <KeyRound className="h-4 w-4" />
-              Enter bearer token
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="primary" size="md" onClick={() => openTokenGate('login')}>
+                <KeyRound className="h-4 w-4" />
+                Sign in
+              </Button>
+              <Button variant="secondary" size="md" onClick={() => openTokenGate('signup')}>
+                Create account
+              </Button>
+            </div>
           }
         />
       </div>
@@ -63,7 +68,7 @@ export function DashboardPage({ onOpenImport }: { onOpenImport: () => void }) {
       <ErrorBanner
         error={datasetsQuery.error}
         onRetry={() => void datasetsQuery.refetch()}
-        onSignIn={openTokenGate}
+        onSignIn={() => openTokenGate('login')}
       />
     );
   }

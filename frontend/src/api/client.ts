@@ -2,16 +2,20 @@ import type {
   Analysis,
   Answer,
   AuditEvent,
+  AuthSession,
+  AuthUser,
   Changes,
   Configure,
   Dataset,
   ExportFormat,
   Health,
   Issues,
+  LoginRequest,
   Question,
   Readiness,
   ReadinessRequest,
   Rows,
+  SignupRequest,
   Task,
 } from './types';
 
@@ -120,6 +124,22 @@ function buildQuery(params: Record<string, string | number | boolean | null | un
 export const apiClient = {
   health(signal?: AbortSignal): Promise<Health> {
     return request<Health>('/health', { signal });
+  },
+
+  signup(body: SignupRequest): Promise<AuthSession> {
+    return request<AuthSession>('/api/v1/auth/signup', { method: 'POST', body });
+  },
+
+  login(body: LoginRequest): Promise<AuthSession> {
+    return request<AuthSession>('/api/v1/auth/login', { method: 'POST', body });
+  },
+
+  logout(token: string): Promise<void> {
+    return request<void>('/api/v1/auth/logout', { method: 'POST', token });
+  },
+
+  me(token: string, signal?: AbortSignal): Promise<AuthUser> {
+    return request<AuthUser>('/api/v1/auth/me', { token, signal });
   },
 
   listDatasets(token: string, signal?: AbortSignal): Promise<Dataset[]> {

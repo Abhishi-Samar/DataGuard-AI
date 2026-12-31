@@ -49,10 +49,25 @@ class Limits:
 
         if count > int(os.getenv("DG_RPM", "120")):
             return await error(429, "Too many requests. Retry next minute.")
-        if scope["path"].startswith("/api/") and not headers.get(
-            "authorization", ""
-        ).lower().startswith("bearer "):
-            return await error(401, "Bearer token required")
+        is_public_auth = scope["method"] == "POST" and scope["path"] in {
+            "/api/v1/auth/signup",
+            "/api/v1/auth/login",
+        }
+        if is_public_auth:
+            with self.lock:
+                akey = (ip, minute, "auth")
+                acount = self.counts.get(akey, 0) + 1
+                self.counts[akey] = acount
+                if len(self.counts) > 4096:
+                    self.counts.popitem(last=False)
+            if acount > int(os.getenv("DG_AUTH_RPM", "20")):
+                return await error(429, "Too many authentication attempts. Retry next minute.")
+        if (
+            scope["path"].startswith("/api/")
+            and not is_public_auth
+            and not headers.get("authorization", "").lower().startswith("bearer ")
+        ):
+            return await error(401, "Authentication required")
         upload = scope["method"] == "POST" and scope["path"] == "/api/v1/datasets"
         if upload or scope["path"] == "/api/v2/openapi.json":
             # Reject invalid upload credentials before multipart parsing and spooling.
@@ -60,7 +75,7 @@ class Limits:
                 await run_in_threadpool(self.service.authenticate, headers["authorization"][7:])
             except HTTPException:
                 return await error(401, "Invalid bearer token")
-        limit = budget() + 65536 if upload else 262144
+        limit = budget() + 65536 if upload else 16384 if is_public_auth else 262144
         detail = upload_limit_message() if upload else "Request exceeds 256 KiB."
         length = headers.get("content-length", "0")
         if len(length) > 16 or not length.isascii() or not length.isdigit() or int(length) > limit:

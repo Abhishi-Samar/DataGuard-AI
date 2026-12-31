@@ -73,14 +73,19 @@ export function AppSettingsPage() {
           out cancels active queries and clears all cached owner data immediately.
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" size="sm" onClick={openTokenGate}>
+          <Button variant="primary" size="sm" onClick={() => openTokenGate('login')}>
             <KeyRound className="h-3.5 w-3.5" />
-            {isAuthenticated ? 'Replace token' : 'Connect token'}
+            {isAuthenticated ? 'Switch account' : 'Sign in'}
           </Button>
+          {!isAuthenticated && (
+            <Button variant="secondary" size="sm" onClick={() => openTokenGate('signup')}>
+              Create account
+            </Button>
+          )}
           {isAuthenticated && (
             <Button variant="secondary" size="sm" onClick={clearToken}>
               <LogOut className="h-3.5 w-3.5" />
-              Clear token & cache
+              Sign out & clear cache
             </Button>
           )}
         </div>
