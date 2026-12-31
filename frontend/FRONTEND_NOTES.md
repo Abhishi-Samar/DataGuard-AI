@@ -1,7 +1,71 @@
 # Frontend Delivery & Integration Notes
 
-Branch: `feature/frontend` → PR into `develop`  
-Date: 2026-12-26
+Branch: `feature/v2-frontend` (based on `feature/v2-contract` @ `7c2f97a`) → PR into `develop`  
+Date: 2026-12-31
+
+## DataGuard AI 2.0 Scope Delivered
+Generated a dedicated v2 client directly from `../contracts/openapi-v2.json` via `npm run api:types:v2` → `src/api/generated-v2.ts` (all 28 `/api/v2` operations, zero invented API schemas, v1 `src/api/generated.ts` untouched). All v1 routes and dataset workspace tabs remain intact and usable against a v1-only backend (v2 pages gracefully display `V2UnavailableNotice` when `/api/v2` returns `404`).
+
+### Navigation Structure
+- **Dashboard** (`/dashboard`)
+- **Relationships** (`/relationships`) — Feature 1
+- **Pipelines** (`/pipelines`) — Feature 2
+- **Analytics Assistant** (`/assistant`) — Feature 4
+- **Reports & History** (`/history`) — Unified v2 job history + dataset audit/report links
+- **Settings** (`/settings`) — Live v1 `/health` + v2 `/api/v2` status, light/dark toggle, in-memory token session management
+- **Dataset Workspace** (`/datasets/:id/*`) — Preserves all 9 v1 tabs, with **Feature 3** integrated inside **Review** (`ExplainabilityDrawer`)
+
+### Four New Features Implemented
+1. **Cross-Dataset Validation & Relationship Analysis** (`src/pages/RelationshipsPage.tsx`)
+   - Multi-dataset group creation (2–6 distinct version-pinned sources), deletion, and side-by-side schema comparison matrix
+   - Interactive React Flow (`@xyflow/react`) relationship diagram: **solid teal** edges for confirmed links with cardinality (`1:1`, `1:N`, `N:1`, `N:M`, `unknown`) and **dashed amber** edges for unconfirmed suggestions
+   - Suggested candidate keys table and mapping cards with descriptive coverage/similarity/rank metrics (not probabilities) and one-click confirmation
+   - Manual composite key link builder (1–3 columns, `exact` or `fuzzy` threshold `0.50–1.00`, optional compare pair, explicit `confirmed: true` checkbox)
+   - Async `POST /groups/{id}/analyze` job tracking, filterable validation evidence table (orphans, incomplete keys, duplicates, conflicts, fuzzy candidates, mismatches) linking directly to v1 Review, and CSV/JSON export
+2. **Visual Data Cleaning Pipeline Builder** (`src/pages/PipelinesPage.tsx`)
+   - Drag-and-drop operation palette covering all 13 contract ops (`validate`, `rules`, `anomalies`, `score`, `normalize`, `convert`, `fill`, `duplicates`, `match`, `select`, `filter`, `rename`, `export`)
+   - Dual editor: **React Flow connectable DAG canvas** + **accessible/mobile Step List** with reorder up/down and dependency checkboxes
+   - Client-side validator (`src/lib/pipelineValidation.ts`) mirroring backend `Definition` rules (distinct IDs, backward-only deps, `export` last, constant fill value rules, 1–20 steps)
+   - Saved pipelines, templates (`GET /templates`), duplicate, delete confirmation, JSON/Python recipe export, preview-only schedules (`15–43200` min)
+   - Dry-run preview (`POST /pipelines/{id}/preview`) with `JobTrackerBanner` polling (progress `0–100`, sanitized logs, Cancel, Retry), Before vs After quality dimension chart, step execution table, and explicit **Approve as new dataset** modal requiring affirmative `approve_removals` checkbox when `removed > 0`
+3. **Explainable AI & Intelligent Error Resolution** (`src/components/v2/ExplainabilityDrawer.tsx`, wired into `ReviewTab.tsx`)
+   - Full-viewport slide-over drawer (React portal to `document.body`) calling `GET /api/v2/datasets/{id}/issues/{issue}/explanation?version=N`
+   - Detector agreement bar (`votes / evaluated`, raw votes — not probability), per-detector table including `skipped`/abstained models, raw scores vs thresholds, signed feature contribution Recharts chart, uncertainty disclosures, and ranked candidate rationale mapped to v1 candidate index
+   - Versioned owner feedback (`true_positive` / `false_positive` via `PUT .../feedback` with `feedback_version`), clearly separate from edits/review decisions
+4. **Natural Language Dataset Exploration** (`src/pages/ExplorePage.tsx`)
+   - Dataset/revision selector + optional confirmed Group selector for orphan queries
+   - Dual input: natural language question OR structured `Plan` builder (all 11 contract intents, aggregate functions, top N, descending)
+   - Conversation thread with exact dataset/revision badges, plan JSON inspector, warnings, paginated result tables, safe allow-listed Recharts `StructuredChart` (`bar`, `line`, `scatter`, `histogram`) with accessible data-table toggle, and CSV/JSON result downloads
+   - Zero untrusted HTML, `eval`, or external provider calls
+
+### Cache Isolation & Security
+- Every v2 query key is prefixed with `['v2', sessionEpoch, ...]`
+- `SessionCacheGuard` now calls `queryClient.cancelQueries()` and `queryClient.clear()` on every sign-out or token change, immediately stopping in-flight requests and job polling
+- `StructuredChart` explicitly treats `null`/blank values as `NaN` so missing observations are never plotted as fabricated zeros
+- Zero mock data or fallback metrics in `frontend/src/`
+
+## Verification Run (2026-12-31)
+- `npm run api:types:v2` — passed (`../contracts/openapi-v2.json` → `src/api/generated-v2.ts`)
+- `npm run typecheck` — passed (`0` errors)
+- `npm test` (Vitest + Testing Library) — **`3/3` test files, `16/16` tests passed** (caught and fixed a `Number(null) === 0` chart bug in `StructuredChart`)
+- `npm run lint` — passed (`0` errors, `4` non-blocking `react-refresh/only-export-components` warnings)
+- `npm run build` — passed (`dist/` cleanly built)
+- Live browser QA (`1440×900`, `768×1024`, `390×844`, light & dark modes) against an ephemeral out-of-repo v1+v2 contract server (`scratch/v2_qa_server.py`, never committed): **7/7 checks passed**, zero console errors
+  - Fixed during QA:
+    1. Changed `.animate-fade-in` fill-mode from `both` → `backwards` so `position: fixed` modals/drawers never clip under a transformed ancestor
+    2. Portaled `ExplainabilityDrawer` to `document.body`
+    3. Sized React Flow pipeline nodes (`width: 196`) and added `fitViewOptions={{ padding: 0.28 }}`
+    4. Wired active route names (`Relationships`, `Pipelines`, `Analytics Assistant`, `Reports & History`, `Settings`) into the top header breadcrumb
+
+## Known Limitations & Backend Coordination
+1. **v2 backend runtime not mounted yet**: PR #4 (`feature/v2-contract` @ `7c2f97a`) defines the approved 2.0.0 OpenAPI contract only. Live browser verification against Astra's real v2 Python services (real composite indexing, async database worker, real SHAP/feature effects, real deterministic exploration engine) must run once Astra's `feature/v2-backend` PR merges into `develop`.
+2. **PR #4 dependency**: `feature/v2-frontend` branches from `feature/v2-contract` (`7c2f97a`); merge PR #4 into `develop` before merging this PR so the contract and frontend land cleanly together.
+3. **v1 `CORSMiddleware` header exposure**: `backend/app/main.py` still omits `expose_headers=["Content-Disposition"]`; frontend gracefully uses safe fallback filenames on both v1 and v2 downloads.
+4. **No secrets in Git**: Only `frontend/.env.example` is tracked; tokens stay strictly in memory.
+
+---
+
+## Previous v1 Delivery Summary (2026-12-26 / 2026-12-29)
 
 ## Stack & Contract Alignment
 - React 19 + TypeScript 5.7 + Vite 6 + Tailwind CSS v4
