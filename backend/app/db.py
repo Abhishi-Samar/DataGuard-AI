@@ -15,6 +15,8 @@ from sqlalchemy import (
     event,
 )
 
+from .v2.schema import tables
+
 metadata = MetaData()
 accounts = Table(
     "accounts",
@@ -62,3 +64,6 @@ def engine():
             conn.execute("PRAGMA foreign_keys=ON")
 
     return db
+
+
+resources, pipeline_versions, jobs, references, schedules, feedback, audit = tables(metadata)

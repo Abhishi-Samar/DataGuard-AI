@@ -117,7 +117,7 @@ class Service:
     def dataset(self, user, id):
         return summary(self.get(user, id))
 
-    def store(self, user, name, raw, rows, sheets, sheet):
+    def store(self, user, name, raw, rows, sheets, sheet, *, connection=None):
         require(0 < len(name) <= 255 and not ingest.INVALID.search(name), "Invalid name")
         d = dict(
             id=str(uuid4()),
@@ -133,8 +133,11 @@ class Service:
             nrows=len(rows),
             state=dict(work=revisions.initial(), undo=[], redo=[]),
         )
-        with self.db.begin() as con:
-            con.execute(insert(ds).values(**d))
+        if connection is None:
+            with self.db.begin() as con:
+                con.execute(insert(ds).values(**d))
+        else:
+            connection.execute(insert(ds).values(**d))
         return summary(d)
 
     def upload(self, user, file, sheet):
@@ -147,8 +150,13 @@ class Service:
         return self.store(user, source, raw, records, [], None)
 
     def delete(self, user, id, version):
-        self.get(user, id)
-        with self.db.begin() as con:
+        from .v2.store import purge, transaction
+
+        with transaction(self.db) as con:
+            current = con.scalar(select(ds.c.version).where(scope(user, id)).with_for_update())
+            require(current is not None, "Dataset not found", 404)
+            require(current == version, "Refresh before deleting", 409)
+            purge(con, [id])
             require(
                 con.execute(delete(ds).where(scope(user, id), ds.c.version == version)).rowcount
                 == 1,
