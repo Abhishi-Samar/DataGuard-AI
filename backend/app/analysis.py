@@ -87,7 +87,7 @@ def candidate(method, value, reason, kind="deterministic"):
     return dict(method=method, value=value, explanation=reason, kind=kind)
 
 
-def inspect(rows, settings, rejections=(), full=True):
+def inspect(rows, settings, rejections=(), full=True, *, trace=None):
     columns, numeric, corr = profile(rows)
     names = {role(c["name"]): c["name"] for c in columns}
     issues = []
@@ -421,7 +421,7 @@ def inspect(rows, settings, rejections=(), full=True):
                             {"feature": other, "pearson": r, "residual_z": float(v / sd)},
                             suspect=True,
                         )
-        models, flags = detect(numeric, settings["deep"])
+        models, flags = detect(numeric, settings["deep"], trace=trace)
         for i, evidence in flags.items():
             add(
                 i,
