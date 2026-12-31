@@ -97,7 +97,7 @@ def explanation(service, user, id, issue, version):
 
 def record_feedback(service, user, id, issue, body):
     locate(service, user, id, issue, body.version)
-    with transaction(service.db) as c:
+    with transaction(service.db, user) as c:
         check_sources(c, user, [dict(id=id, version=body.version)])
         where = condition(user, id, issue, body.version)
         current = c.scalar(select(feedback.c.version).where(where))

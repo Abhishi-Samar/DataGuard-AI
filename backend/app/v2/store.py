@@ -8,7 +8,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy import and_, delete, func, insert, select, update
 
-from ..db import audit, datasets, jobs, pipeline_versions, references, resources
+from ..db import accounts, audit, datasets, jobs, pipeline_versions, references, resources
 from ..ingest import require
 from ..service import now
 
@@ -21,10 +21,21 @@ def uid():
 
 
 @contextmanager
-def transaction(db):
+def transaction(db, owner=None):
     with db.begin() as c:
         if c.dialect.name == "sqlite":
             c.exec_driver_sql("BEGIN IMMEDIATE")
+        elif owner is not None:
+            # Serialize short metadata changes per owner, including count-then-insert quotas.
+            require(
+                c.scalar(
+                    select(accounts.c.id)
+                    .where(accounts.c.id == owner)
+                    .with_for_update(key_share=True)
+                ),
+                "Account missing",
+                404,
+            )
         yield c
 
 

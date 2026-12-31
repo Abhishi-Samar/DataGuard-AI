@@ -152,7 +152,7 @@ class Service:
     def delete(self, user, id, version):
         from .v2.store import purge, transaction
 
-        with transaction(self.db) as con:
+        with transaction(self.db, user) as con:
             current = con.scalar(select(ds.c.version).where(scope(user, id)).with_for_update())
             require(current is not None, "Dataset not found", 404)
             require(current == version, "Refresh before deleting", 409)

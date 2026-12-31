@@ -55,7 +55,7 @@ def transition(c, r, state, progress=None, step=None, **fields):
 
 class Workflows(Resources):
     def submit(self, user, kind, body, id=None):
-        with transaction(self.db) as c:
+        with transaction(self.db, user) as c:
             return self.enqueue(c, user, kind, body.model_dump(), id)
 
     def enqueue(self, c, user, kind, request, id=None, retry_of=None):
@@ -154,9 +154,18 @@ class Workflows(Resources):
 
     def _read(self, user, id):
         with self.db.connect() as c:
-            r = get(c, jobs, user, id)
-            require(r["state"] == "succeeded", "Job has no completed results", 409)
-            return r
+            row = (
+                c.execute(
+                    select(jobs.c.state, jobs.c.summary, jobs.c.records).where(
+                        scope(jobs, user, id)
+                    )
+                )
+                .mappings()
+                .first()
+            )
+            require(row is not None, "Resource not found", 404)
+            require(row["state"] == "succeeded", "Job has no completed results", 409)
+            return row
 
     def records(self, user, id, offset, limit):
         rows = self._read(user, id)["records"]
@@ -179,13 +188,13 @@ class Workflows(Resources):
         return outputs.download(data, format)
 
     def cancel(self, user, id, body):
-        with transaction(self.db) as c:
+        with transaction(self.db, user) as c:
             r = get(c, jobs, user, id, body.version, True)
             require(r["state"] in ("queued", "running"), "Job cannot be cancelled", 409)
             return transition(c, r, "cancelled" if r["state"] == "queued" else "cancelling")
 
     def retry(self, user, id, body):
-        with transaction(self.db) as c:
+        with transaction(self.db, user) as c:
             r = get(c, jobs, user, id, body.version, True)
             require(
                 r["state"] in ("failed", "cancelled") and not r["summary"]["retry_of"] == id,
@@ -206,7 +215,7 @@ class Workflows(Resources):
             )
 
     def approve(self, user, id, body):
-        with transaction(self.db) as c:
+        with transaction(self.db, user) as c:
             r = get(c, jobs, user, id, body.version, True)
             s = r["summary"]
             require(

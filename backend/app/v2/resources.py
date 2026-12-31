@@ -44,7 +44,7 @@ def schedule_info(row):
 
 class Resources(Service):
     def save(self, user, kind, body, id=None):
-        with transaction(self.db) as c:
+        with transaction(self.db, user) as c:
             return self._save(c, user, kind, body, id)
 
     def _save(self, c, user, kind, body, id=None):
@@ -104,7 +104,7 @@ class Resources(Service):
         return data
 
     def duplicate(self, user, id, body):
-        with transaction(self.db) as c:
+        with transaction(self.db, user) as c:
             prior = obj(c, user, "pipeline", id, body.version, lock=True)
             return self._save(
                 c, user, "pipeline", t.Definition(name=body.name, steps=prior["steps"])
@@ -125,7 +125,7 @@ class Resources(Service):
 
     def remove(self, user, kind, id, version):
         table = schedules if kind == "schedule" else resources
-        with transaction(self.db) as c:
+        with transaction(self.db, user) as c:
             row = get(c, table, user, id, version, lock=True)
             require(kind == "schedule" or row["kind"] == kind, "Resource not found", 404)
             require(
@@ -147,7 +147,7 @@ class Resources(Service):
 
     def schedule(self, user, id, body):
         payload = body.model_dump()
-        with transaction(self.db) as c:
+        with transaction(self.db, user) as c:
             cols = check_sources(c, user, [payload["source"]])
             spec = obj(c, user, "pipeline", id, body.version, lock=True)
             pipeline.schema(spec, cols[body.source.id])

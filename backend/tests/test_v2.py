@@ -364,7 +364,14 @@ def test_operations_and_validation(ctx):
         ),
         dict(id="amount", op="convert", column="revenue", to="number"),
         dict(id="names", op="match", column="account_id", threshold=0.7),
-        dict(id="limits", op="rules", rules=[dict(column="revenue", op="max", value=60)]),
+        dict(
+            id="limits",
+            op="rules",
+            rules=[
+                dict(column="revenue", op="max", value=60),
+                dict(column="total", op="equals_product", other="quantity", factor="price"),
+            ],
+        ),
         dict(id="outliers", op="anomalies"),
         dict(id="only", op="filter", where=dict(column="revenue", operator="gt", value=45)),
         dict(id="keep", op="select", columns=["city", "revenue"]),
@@ -374,7 +381,7 @@ def test_operations_and_validation(ctx):
     j, rows = complete(c, "/pipelines/" + p["id"] + "/preview", dict(version=0, source=c.orders))
     report = j["result"]
     assert report["columns"] == ["city", "sales"] and report["removed"] == 5
-    assert report["steps"][2]["findings"] >= 1 and report["steps"][3]["findings"] == 3
+    assert report["steps"][2]["findings"] >= 1 and report["steps"][3]["findings"] == 4
     assert any(r["values"]["kind"] == "filtered" for r in rows)
     assert (
         c.post(
@@ -474,3 +481,68 @@ def test_upgrade_preserves_v1(tmp_path, monkeypatch):
     assert s.authenticate(token) == "test"
     assert s.get("test", old["id"])["original"] == [{"x": "1"}]
     db.dispose()
+
+
+def test_query_grounding_and_rate_boundaries(ctx):
+    c = ctx
+    task, rows = complete(
+        c, "/explorations", dict(source=c.orders, question="count rows where revenue > -50")
+    )
+    assert rows[0]["values"]["count"] == 9
+    assert task["result"]["plan"]["filters"][0]["value"] == "-50"
+    for bad in (
+        dict(intent="records", order_by="unknown"),
+        dict(intent="scatter", measure="revenue", group_by="revenue"),
+    ):
+        assert c.post(V + "/explorations", json=dict(source=c.orders, plan=bad)).status_code == 422
+    assert c.post(V + "/explorations", content=b"x" * 262145).status_code == 413
+    assert c.get(V + "/openapi.json", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    # A table inside v1's upload limit can still exceed the smaller analytical budget.
+    source = ref(ok(c.post(D, files={"file": ("big.csv", b"label\n" + b"x\n" * 25001)}), 201))
+    rejection = c.post(V + "/explorations", json=dict(source=source, question="missing"))
+    assert rejection.status_code == 413 and "25,000" in rejection.json()["detail"]
+
+
+def test_exact_cardinality():
+    from app.v2.relationships import inspect_link
+
+    data = {"x": {1: {"id": "a"}, 2: {"id": "b"}}, "y": {1: {"id": "a"}, 2: {"id": "b"}}}
+    link = dict(
+        child="x", parent="y", child_key=["id"], parent_key=["id"], mode="exact", compare=[]
+    )
+    assert inspect_link(link, 0, data, lambda _: None)["cardinality"] == "one_to_one"
+    data["y"][3] = {"id": "a"}
+    assert inspect_link(link, 0, data, lambda _: None)["cardinality"] == "one_to_many"
+
+
+def test_export_safety_and_proposal_size(ctx, monkeypatch):
+    c = ctx
+    src = ref(ok(c.post(D, files={"file": ("safe.csv", b"field,price\n=123,1\nsample,\n")}), 201))
+    job, _ = complete(c, "/explorations", dict(source=src, question="records"))
+    path = V + "/jobs/" + job["id"] + "/export"
+    assert "'=123" in c.get(path).text
+    assert ok(c.get(path + "?format=json"))[0]["field"] == "=123"
+    p = ok(
+        c.post(
+            V + "/pipelines",
+            json=dict(
+                name="Expansion",
+                steps=[
+                    dict(
+                        id="constant", op="fill", method="constant", column="price", value="x" * 100
+                    )
+                ],
+            ),
+        ),
+        201,
+    )
+    task = ok(
+        c.post(V + "/pipelines/" + p["id"] + "/preview", json=dict(source=src, version=0)), 202
+    )
+    from app import ingest
+
+    monkeypatch.setattr(ingest, "MAX_EXPANDED", 50)
+    assert once(c.service)
+    failure = ok(c.get(V + "/jobs/" + task["id"]))
+    assert failure["state"] == "failed" and "memory limit" in failure["error"]
+    assert c.get(V + "/jobs/" + task["id"] + "/rows").status_code == 409

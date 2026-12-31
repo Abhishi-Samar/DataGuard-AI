@@ -2,6 +2,7 @@
 
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
 import pytest
@@ -64,6 +65,14 @@ def test_postgres(monkeypatch):
             assert client.get(jid + "/rows").json()["items"][0]["values"]["mean"] == pytest.approx(
                 28.95
             )
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                queued = list(
+                    pool.map(
+                        lambda _: client.post(v + "/explorations", json=payload).status_code,
+                        range(6),
+                    )
+                )
+            assert sorted(queued) == [202] * 4 + [429] * 2
             assert client.delete(path + "?version=1").status_code == 204
             assert client.get(jid).status_code == 404
     finally:

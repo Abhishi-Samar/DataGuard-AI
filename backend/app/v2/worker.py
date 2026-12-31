@@ -27,19 +27,19 @@ logger = logging.getLogger("dataguard.worker")
 
 def due(service):
     with service.db.connect() as c:
-        pending = c.scalar(
-            select(schedules.c.id)
+        pending = c.execute(
+            select(schedules.c.id, schedules.c.owner)
             .where(schedules.c.enabled.is_(True), schedules.c.next_at <= now())
             .limit(1)
-        )
+        ).first()
     if not pending:
         return
-    with transaction(service.db) as c:
+    with transaction(service.db, pending.owner) as c:
         row = (
             c.execute(
                 select(schedules)
                 .where(
-                    schedules.c.id == pending,
+                    schedules.c.id == pending.id,
                     schedules.c.enabled.is_(True),
                     schedules.c.next_at <= now(),
                 )
@@ -130,12 +130,12 @@ def execute(service, user, id):
         return r
 
     def tick(progress, step=None):
-        with transaction(service.db) as c:
+        with transaction(service.db, user) as c:
             r = current(c)
             transition(c, r, "running", progress, step)
 
     try:
-        with transaction(service.db) as c:
+        with transaction(service.db, user) as c:
             r = current(c)
             s = r["summary"]
             req = r["request"]
@@ -169,14 +169,14 @@ def execute(service, user, id):
             "Result exceeds 8 MiB. Narrow the request.",
             413,
         )
-        with transaction(service.db) as c:
+        with transaction(service.db, user) as c:
             r = current(c)
             validate_refs(c, user, r["summary"])
             r["summary"].update(result=result, total=len(rows))
             r["summary"] = t.Job.model_validate(r["summary"]).model_dump()
             transition(c, r, "succeeded", 100, records=rows, proposal=proposal)
     except Exception as exc:
-        with transaction(service.db) as c:
+        with transaction(service.db, user) as c:
             try:
                 r = get(c, jobs, user, id, lock=True)
             except HTTPException:

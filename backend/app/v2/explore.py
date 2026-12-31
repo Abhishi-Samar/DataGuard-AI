@@ -49,9 +49,9 @@ def validate_filter(p, cols):
 
 
 def parse_question(text, cols):
-    q = " ".join(text.strip().rstrip("?.").lower().replace("-", " ").split())
+    q = " ".join(text.strip().rstrip("?.").lower().split())
     require(
-        re.fullmatch(r"[\w ,.<>!=]+", q)
+        re.fullmatch(r"[\w ,.<>!=-]+", q)
         and not re.search(
             r"\b(sql|select|drop|insert|delete|update|execute|eval|script|python|union|shell|import|http|file)\b",
             q,
@@ -78,7 +78,7 @@ def parse_question(text, cols):
     filters = []
     if " where " in q:
         q, clause = q.split(" where ", 1)
-        m = re.fullmatch(r"([\w ]+?)\s*(>=|<=|!=|=|<|>| is )\s*([\w .]+)", clause)
+        m = re.fullmatch(r"([\w ]+?)\s*(>=|<=|!=|=|<|>| is )\s*([\w .-]+)", clause)
         require(m, "Use a simple field comparison")
         col, op, val = m.groups()
         operator = {
@@ -91,6 +91,7 @@ def parse_question(text, cols):
             " is ": "eq",
         }[op]
         filters = [dict(column=resolve(col), operator=operator, value=val.strip())]
+    q = q.replace("-", " ")
     q = re.sub(
         r"^(what is |show (?:me )?(?:the )?|list (?:the )?|identify |give me (?:the )?|compare )",
         "",
@@ -191,12 +192,28 @@ def ground(request, tables, group):
         p.intent == "aggregate" and p.aggregate != "count"
     ):
         require(p.measure, "Measure required")
+    if p.intent in ("correlation", "scatter") and p.measure:
+        require(p.measure != p.group_by, "Choose two different fields")
     if p.intent == "correlation":
         require(bool(p.measure) == bool(p.group_by), "Choose two features or none")
     require(
         not (p.filters and p.intent in ("quality", "orphans", "violations")),
         "This intent requires an unfiltered revision",
     )
+    allowed_sort = {
+        "records": cols,
+        "missing": ["column", "missing", "percent"],
+        "aggregate": [p.aggregate, "group" if p.group_by == p.aggregate else p.group_by],
+        "trend": ["month", p.aggregate],
+        "histogram": ["left", "right", "count"],
+        "describe": ["count", "mean", "min", "max", "median", "std"],
+        "quality": ["revision", "score"],
+        "correlation": ["feature", "other", "pearson", "pairs"],
+        "orphans": ["relationship", "parent", "row", "fields"],
+        "scatter": ["x", "y"],
+        "violations": ["row", "field", "category", "reason"],
+    }
+    require(not p.order_by or p.order_by in allowed_sort[p.intent], "Unknown output sort field")
     return p.model_dump()
 
 
@@ -394,6 +411,7 @@ def query(p, source, group, data, tick):
             return (n is None, n if n is not None else str(value).casefold())
 
         result.sort(key=sort_key, reverse=p["descending"])
+        result.sort(key=lambda r: missing(r["values"][order]))
     size = len(result)
     if not p["top"] and size > 1000:
         warnings.append("Showing the first 1000 results. Narrow the query.")

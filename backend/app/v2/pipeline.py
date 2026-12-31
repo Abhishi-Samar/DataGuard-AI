@@ -106,6 +106,10 @@ def execute(definition, source, tick, settings=None):
         config = Settings(weights=weights, rules=rules or []).model_dump()
         return analysis.inspect(rows, config, full=False)
 
+    def size(v):
+        return len(str(v).encode("utf-8"))
+
+    decoded = sum(size(v) for row in rows.values() for v in row.values())
     before = inspect()[0]["quality"]
     steps = []
     records = []
@@ -142,9 +146,14 @@ def execute(definition, source, tick, settings=None):
             )
 
         def write(i, c, v):
+            nonlocal decoded
             old = rows[i][c]
             if type(old) is not type(v) or old != v:
                 rows[i][c] = ingest.cell(v)
+                decoded += size(rows[i][c]) - size(old)
+                require(
+                    decoded <= ingest.MAX_EXPANDED, "Decoded preview exceeds the memory limit", 413
+                )
                 note(i, c, "change", old, v)
                 changed.add(i)
 
@@ -190,6 +199,7 @@ def execute(definition, source, tick, settings=None):
                         other=seen[k],
                     )
                     if s["remove"]:
+                        decoded -= sum(map(size, rows[i].values()))
                         del rows[i]
                         changed.add(i)
                 else:
@@ -208,6 +218,7 @@ def execute(definition, source, tick, settings=None):
         elif op == "filter":
             for i, r in list(rows.items()):
                 if not matches(r, s["where"]):
+                    decoded -= sum(map(size, rows[i].values()))
                     del rows[i]
                     changed.add(i)
                     note(i, s["where"]["column"], "filtered")
@@ -215,17 +226,26 @@ def execute(definition, source, tick, settings=None):
             names = list(next(iter(rows.values())))
             keep = s.get("columns", names)
             rows = {i: {s["to"] if c == col else c: r[c] for c in keep} for i, r in rows.items()}
+            decoded = sum(size(v) for row in rows.values() for v in row.values())
             if names != list(next(iter(rows.values()))):
                 changed = set(rows)
                 note(None, col, "schema", ", ".join(names), ", ".join(next(iter(rows.values()))))
         elif op in ("score", "anomalies", "rules"):
+            require(
+                len(rows) * len(s.get("rules", [])) <= 100000,
+                "Split this rule set into smaller steps",
+                413,
+            )
             stats, issues = inspect(s.get("rules"))
             if op == "score":
                 score = stats["quality"]["score"]
             for issue in issues:
                 if op == "anomalies" and issue["category"] != "outlier":
                     continue
-                if op == "rules" and issue["category"] != "rule":
+                if op == "rules" and (
+                    issue["category"] not in {"rule", "mapping", "chronology", "arithmetic"}
+                    or issue["certainty"] != "observed"
+                ):
                     continue
                 findings += 1
                 note(issue["row_id"], issue["column"], issue["category"], issue["value"])
@@ -250,11 +270,12 @@ def execute(definition, source, tick, settings=None):
     tick(92)
     after = inspect()[0]["quality"]
     proposal = list(rows.values())
-    require(
-        len(json.dumps(proposal, ensure_ascii=False).encode()) <= ingest.budget(),
-        "Result exceeds export limit",
-        413,
-    )
+    # Count separators and stop before allocating a second full copy.
+    encoded = 0
+    limit = ingest.budget()
+    for record in proposal:
+        encoded += len(json.dumps(record, ensure_ascii=False).encode()) + 2
+        require(encoded <= limit, "Result exceeds export limit", 413)
     report = dict(
         kind="pipeline",
         steps=steps,
