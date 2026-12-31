@@ -1,0 +1,7 @@
+region,account_id,city
+N,A101,North
+S,A101,South
+N,A202,East
+E,Z909,West
+E,Z909,Other
+W,B300,Coast
