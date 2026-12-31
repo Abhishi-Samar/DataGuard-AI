@@ -4,3 +4,5 @@
 - demo.csv is a project-authored fictional order table of 10 rows with 10 fields. It contains a duplicate, missing price, formula discrepancy, date order, unusual quantity and inconsistent labels. No real customer records. Reuse under the project license.
 - training/corrupt.py creates fictional orders with six fields. The default produces 100 clean rows, 105 dirty rows and a separate table of injected changes. The local files are ignored by Git.
 - Considered the [Raha benchmarks](https://github.com/BigDaMa/raha/tree/master/datasets) and [HoloClean](https://github.com/HoloClean/holoclean). Dataset-specific redistribution terms and provenance were not verified here. No records or results from these sources are included.
+
+- [accounts.csv](v2/accounts.csv) and [orders.csv](v2/orders.csv) are fictional tables for the 2.0 demo, with six and ten rows. Match region and account_id together. Orders row 5 has a mistyped key, row 8 has an incomplete key and rows 9 and 10 repeat an order. The account key E/Z909 has conflicting cities. No personal records or external source files are used.

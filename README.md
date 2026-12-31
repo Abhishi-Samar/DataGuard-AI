@@ -2,14 +2,25 @@
 
 **Review and correct tabular data with evidence for every recommendation.** The API keeps an immutable source, profiles the table, flags possible issues, and applies only approved changes. It also measures ML readiness and exports the reviewed data, audit history and an HTML report.
 
-This branch delivers the backend. Antigravity owns feature/frontend. The integration base is develop. See [status](STATUS.md), [roadmap](ROADMAP.md) and [contributing](CONTRIBUTING.md).
+The 2.0 backend is in [PR #5](https://github.com/Abhishi-Samar/DataGuard-AI/pull/5) against develop. Antigravity owns the frontend. See [status](STATUS.md), [roadmap](ROADMAP.md) and [contributing](CONTRIBUTING.md).
+
+## DataGuard AI 2.0
+
+Run `python scripts/demo_v2.py` after installing backend requirements. The demo launches a disposable loopback API, verifies the live schema and exercises [two fictional CSVs](datasets/README.md). It needs no token from your installation. Expect eight exact references, one orphan, one incomplete key, a separately approved nine-row table, a 23 versus 20 review and mean North revenue of 40.
+
+- Compare datasets with confirmed relationships and review exact matches separately from fuzzy candidates.
+- Save versioned pipelines, schedule previews and approve a new dataset explicitly.
+- Inspect detector votes and feature effects on existing issues. Submit feedback independently of review decisions.
+- Ask supported questions or send typed plans. Retrieve grounded result tables, local charts and CSV or JSON exports.
+
+See [acceptance criteria](docs/V2_SPEC.md), [v2 API handoff](docs/V2_API_HANDOFF.md), [operating limits and examples](docs/V2_RUNTIME.md), [measured results](evaluation/V2.md) and [Windows upgrade](docs/V2_LOCAL.md). The existing UI targets v1. Antigravity's v2 screens remain a separate integration step.
 
 ## Run locally
 
 Use Python 3.12 and Git. From your selected workspace, clone the backend into an unused folder alongside the frontend checkout.
 
 ```sh
-git clone --single-branch --branch feature/ai-backend https://github.com/Abhishi-Samar/DataGuard-AI.git DataGuard-Backend
+git clone --single-branch --branch feature/v2-backend https://github.com/Abhishi-Samar/DataGuard-AI.git DataGuard-Backend
 cd DataGuard-Backend
 ```
 
@@ -43,7 +54,7 @@ With Node 20+ run `node scripts/integration.mjs` in a second terminal from the c
 
 | Component | Responsibility |
 | --- | --- |
-| FastAPI, Pydantic | [16 operations](contracts/openapi.json), bearer authentication, validation and stable error bodies |
+| FastAPI, Pydantic | [16 v1 operations](contracts/openapi.json) and [28 v2 operations](contracts/openapi-v2.json), bearer authentication, validation and stable error bodies |
 | SQLAlchemy, Alembic | [Schema](docs/DATABASE.md), owner isolation, optimistic versioning, audit events, SQLite or PostgreSQL |
 | pandas, NumPy, OpenPyXL, PyArrow | Bounded CSV, Excel, JSON, Parquet and allow-listed PostgreSQL imports, profiling and EDA data |
 | RapidFuzz and explicit rules | Exact and near matches, repeated identifiers, label casing, dates, product checks and configured mappings |
@@ -59,9 +70,10 @@ Activate the virtual environment. Set PYTHONPATH to backend using `export PYTHON
 ```sh
 python -m pip install -r backend/training.txt
 python -m training.benchmark
+python -m training.evaluate_v2
 ```
 
-This writes autoencoder.pt, detectors.joblib and three synthetic order tables to .dataguard-ai/models in your home directory. Use the --output option to select a different directory outside Git. Only the metrics summary belongs in version control. Never load untrusted serialized models. Production uploads fit their own diagnostics and never load the benchmark forest.
+The original benchmark writes autoencoder.pt, detectors.joblib and three synthetic order tables to .dataguard-ai/models in your home directory. Use the --output option to select a different directory outside Git. Only the metrics summary belongs in version control. Never load untrusted serialized models. Production uploads fit their own diagnostics and never load the benchmark forest.
 
 The [Wine holdout](evaluation/README.md) used 36 test rows with eight synthetic positives. LOF, the autoencoder and their detector ensemble tied at 0.941 F1. Random Forest had zero recall at the fixed decision threshold. [Full measurements](evaluation/wine.json) and [provenance](datasets/README.md) document what was measured. These are synthetic results.
 
@@ -70,12 +82,13 @@ The [Wine holdout](evaluation/README.md) used 36 test rows with eight synthetic 
 ```sh
 python -m pip install -r backend/dev.txt
 python scripts/contract.py --check
+python scripts/contract_v2.py --check
 ruff check backend training scripts
 ruff format --check backend training scripts
 python -m pytest -q
 ```
 
-Two tests require optional dependencies. Install CPU PyTorch and set DG_TEST_POSTGRES to a fresh disposable PostgreSQL database to run both. Never use a production database for tests. CI also checks migrations and container startup.
+For the complete suite install CPU PyTorch and set DG_TEST_POSTGRES to a fresh disposable PostgreSQL database. Never use a production database for tests. CI also checks migrations and container startup.
 
 ## Docker and deployment
 
@@ -85,4 +98,4 @@ Run `docker compose up --build -d --wait` and create an account with `docker com
 
 Uploads accept up to 10 MiB by default. Each table can have up to 250,000 data rows, 100 columns and 2,000,000 cells. These limits apply independently. A file can also exceed the expansion limits for compressed data. See [upload limits and HTTP 413 troubleshooting](docs/OPERATIONS.md#data-boundaries).
 
-Analysis is synchronous. Similarity checks use lexical blocking, and domain constraints need an explicit reference or human review. Grouped holdouts cannot establish that manually edited data is free of leakage. Large-scale jobs, independently labeled error benchmarks and live external LLM testing remain separate milestones.
+V1 inspection is synchronous. V2 queues relationship, pipeline and exploration jobs with smaller limits of 25,000 rows per source and 100,000 combined cells. Similarity checks use lexical blocking, and domain constraints need an explicit reference or human review. Grouped holdouts cannot establish that manually edited data is free of leakage. Large-scale jobs, independently labeled error benchmarks and live external LLM testing remain separate milestones.
