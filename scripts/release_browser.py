@@ -15,8 +15,9 @@ from urllib.request import ProxyHandler, build_opener
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = "http://127.0.0.1:8000"
-UI = "http://127.0.0.1:5173"
+DESKTOP = os.getenv("DG_DESKTOP_TEST") == "1"
+BASE = "http://127.0.0.1:5173" if DESKTOP else "http://127.0.0.1:8000"
+UI = "http://localhost:5173" if DESKTOP else "http://127.0.0.1:5173"
 
 
 def stop(proc):
@@ -50,7 +51,7 @@ def exercise(page, token, other):
     blocked = []
 
     def observe(r):
-        if r.status >= 400 and r.url.startswith(BASE):
+        if r.status >= 400 and r.url.startswith((BASE, UI)):
             failures.append((r.request.method, r.url.split("?")[0].split("/api/")[-1], r.status))
 
     def restrict(route):
@@ -61,6 +62,8 @@ def exercise(page, token, other):
             route.abort()
 
     page.route("**/*", restrict)
+    if axe := os.getenv("DG_AXE"):
+        page.add_init_script(path=axe)
     page.set_default_timeout(12000)
     page.on("pageerror", lambda e: errors.append(str(e)[:100]))
     page.on("response", observe)
@@ -108,9 +111,7 @@ def exercise(page, token, other):
                     && document.activeElement.scrollLeft > 0"""
                 )
                 steps.press("Home")
-            if path := os.getenv("DG_AXE"):
-                if not page.evaluate("Boolean(window.axe)"):
-                    page.add_script_tag(path=path)
+            if axe:
                 result = page.evaluate(
                     """async()=> (await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>[v.id,v.nodes.length,v.nodes.map(m=>[m.html.slice(0,145),m.failureSummary?.slice(0,160)])])"""
                 )
@@ -137,6 +138,13 @@ def exercise(page, token, other):
         return ds["id"]
 
     try:
+        if DESKTOP:
+            response = page.goto(UI + "/")
+            assert response.headers["x-dataguard-app"] == "desktop"
+            shown("API Online")
+            page.reload()
+            shown("API Online")
+            print("localhost home and reload ready")
         page.goto(UI + "/dashboard")
         click("Enter bearer token")
         login(token)
@@ -309,7 +317,7 @@ def exercise(page, token, other):
 def main():
     if not __debug__:
         raise SystemExit("Enable assertions")
-    for port in (5173, 8000):
+    for port in (5173,) if DESKTOP else (5173, 8000):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", port))
     python = os.environ.get("DG_TEST_PYTHON", sys.executable)
@@ -322,9 +330,10 @@ def main():
     )
     with tempfile.TemporaryDirectory(prefix="dg-ui-") as tmp, ExitStack() as stack:
         folder = Path(tmp)
-        start(
-            stack, [python, "scripts/local.py", "--private-dir", tmp], ROOT, BASE + "/health", env
-        )
+        command = [python, "scripts/local.py", "--private-dir", tmp]
+        if DESKTOP:
+            command.append("--app")
+        start(stack, command, ROOT, BASE + "/health", env)
         env["DG_DATABASE_URL"] = "sqlite:///" + (folder / "local.sqlite").as_posix()
         other = subprocess.check_output(
             [
@@ -336,20 +345,21 @@ def main():
             cwd=ROOT,
             text=True,
         ).strip()
-        start(
-            stack,
-            [
-                "node",
-                "node_modules/vite/bin/vite.js",
-                "preview",
-                "--host",
-                "127.0.0.1",
-                "--strictPort",
-            ],
-            ROOT / "frontend",
-            UI,
-            env,
-        )
+        if not DESKTOP:
+            start(
+                stack,
+                [
+                    "node",
+                    "node_modules/vite/bin/vite.js",
+                    "preview",
+                    "--host",
+                    "127.0.0.1",
+                    "--strictPort",
+                ],
+                ROOT / "frontend",
+                UI,
+                env,
+            )
         f = stack.enter_context(sync_playwright())
         browser = f.chromium.launch(executable_path=os.getenv("DG_BROWSER"), args=["--disable-gpu"])
         stack.callback(browser.close)

@@ -15,9 +15,12 @@ import type {
   Task,
 } from './types';
 
-export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
-).replace(/\/+$/, '').replace(/\/api\/v[12]$/, '');
+// The installed app serves React and FastAPI from one loopback origin.
+// Never use a development .env target for an installed session.
+export const API_BASE_URL = import.meta.env.MODE === 'desktop'
+  ? window.location.origin
+  : (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000')
+      .replace(/\/+$/, '').replace(/\/api\/v[12]$/, '');
 
 let downloads = new AbortController();
 
