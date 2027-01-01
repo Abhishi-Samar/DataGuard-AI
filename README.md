@@ -13,7 +13,7 @@ Run `python scripts/demo_v2.py` after installing backend requirements. The demo 
 - Inspect detector votes and feature effects on existing issues. Submit feedback independently of review decisions.
 - Ask supported questions or send typed plans. Retrieve grounded result tables, local charts and CSV or JSON exports.
 
-See [acceptance criteria](docs/V2_SPEC.md), [v2 API handoff](docs/V2_API_HANDOFF.md), [operating limits and examples](docs/V2_RUNTIME.md), [measured results](evaluation/V2.md) and [Windows upgrade](docs/V2_LOCAL.md). Both the v1 and v2 UI workflows are implemented in `frontend/` and verified end-to-end against the real `integration/v2-rc` API (`24/24` live API checks passed).
+See [acceptance criteria](docs/V2_SPEC.md), [v2 API handoff](docs/V2_API_HANDOFF.md), [operating limits and examples](docs/V2_RUNTIME.md), [measured results](evaluation/V2.md) and [Windows upgrade](docs/V2_LOCAL.md). See the [2.0 release candidate notes](docs/RELEASE_2.0.md) for the integrated browser workflow, fixes, test scope and remaining release gates. The combined build is under review.
 
 ## Frontend (React + TypeScript)
 
@@ -30,12 +30,11 @@ The web app lives in `frontend/` and connects to both `/api/v1` (16 operations) 
 
 ```sh
 cd frontend
-npm install
-cp .env.example .env   # optional; defaults VITE_API_BASE_URL=http://127.0.0.1:8000
-npm run dev
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Open `http://localhost:5173`, click **Connect token**, and paste your personal bearer token from `local.token` (kept strictly in browser memory — never stored in `localStorage`, cookies, or Git).
+Run these commands in a fresh working tree with Node 24 and the API running on loopback. No environment file is required. Open `http://127.0.0.1:5173/dashboard`, click **Enter bearer token**, and paste your personal bearer token from `local.token` (kept strictly in browser memory — never stored in `localStorage`, cookies, or Git).
 
 ### Application routes
 
@@ -64,17 +63,17 @@ If connected to a v1-only backend, all v1 features remain fully usable and v2 sc
 
 ## Run locally
 
-Use Python 3.12 and Git. From your selected workspace, clone the backend into an unused folder alongside the frontend checkout.
+Use Python 3.12 and Git. For an existing installation follow the [safe worktree and upgrade steps](docs/V2_LOCAL.md). For an isolated test, clone the integrated candidate into an unused folder and start its API first.
 
 ```sh
-git clone --single-branch --branch feature/v2-backend https://github.com/Abhishi-Samar/DataGuard-AI.git DataGuard-Backend
-cd DataGuard-Backend
+git clone --single-branch --branch integration/v2-rc https://github.com/Abhishi-Samar/DataGuard-AI.git DataGuard-RC
+cd DataGuard-RC
 ```
 
 On Windows use PowerShell.
 
 ```powershell
-.\scripts\windows-setup.ps1
+.\scripts\windows-setup.ps1 -PrivateDir (Join-Path $HOME ("DataGuard-RC-" + [guid]::NewGuid()))
 ```
 
 On Linux or macOS use a virtual environment.
@@ -83,7 +82,7 @@ On Linux or macOS use a virtual environment.
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r backend/requirements.txt
-python scripts/local.py
+python scripts/local.py --private-dir "$(mktemp -d "$HOME/DataGuard-RC.XXXXXXXX")"
 ```
 
 Open [local Swagger](http://127.0.0.1:8000/docs) and click **Authorize**. Use the contents of local.token from the private directory printed during setup. The access token and SQLite database default to .dataguard-ai under your home directory, outside the repository. Never put private files into the checkout. [Laptop setup](docs/LOCAL.md) covers choosing a private sibling folder and using an existing frontend workspace.
@@ -95,7 +94,7 @@ Open [local Swagger](http://127.0.0.1:8000/docs) and click **Authorize**. Use th
 3. Submit a changes request with the current version, the issue ID and the accept operation.
 4. Verify the score moves from 95.45 to 96.45 and the original export still contains 155. Undo the approval and verify the score returns to 95.45.
 
-With Node 20+ run `node scripts/integration.mjs` in a second terminal from the checkout. Pass the private directory as its first argument if you changed it. It performs this workflow, checks CORS and stale edits, and removes only the test dataset.
+With Node 20+ run `node scripts/integration.mjs PRIVATE_DIRECTORY` in a second terminal from the checkout. Replace `PRIVATE_DIRECTORY` with the path printed by your disposable test server. It performs this workflow, checks CORS and stale edits, and removes only the test dataset.
 
 ## How the service works
 

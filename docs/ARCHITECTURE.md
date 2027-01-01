@@ -41,3 +41,28 @@ sequenceDiagram
 ```
 
 One polling thread per process keeps installation local. A single process is preferable for SQLite. PostgreSQL permits multiple workers to skip locked jobs. The deadline and cancellation are cooperative. Native operations must return before the worker can stop them. Interrupted work is marked failed on lease expiry. This design provides no hard process memory sandbox. See [limits and recovery](V2_RUNTIME.md).
+
+## Integrated browser and trust boundaries
+
+The approved v1 and v2 specifications generate separate TypeScript types. React renders API evidence and uses the supplied chart description with a page of job rows. The worker resolves the column names and computes each result on owner-scoped snapshots. The browser never evaluates a recipe or executes query text.
+
+```mermaid
+flowchart TD
+    A["Verified bearer session"] --> B["Fresh query cache and page state"]
+    B --> C["FastAPI ownership and revision checks"]
+    C --> D["v1 source snapshot and working revision"]
+    C --> E["v2 group or pipeline version"]
+    D --> F["Bounded worker job"]
+    E --> F
+    F --> G["Results and paged evidence"]
+    G --> H{"Explicit approval of current preview?"}
+    H -->|Yes| I["Derived dataset and audit event"]
+    H -->|No| J["Read-only result"]
+    I --> K["Review, feedback, undo and redo"]
+    K --> L["Explore a specific revision"]
+    L --> C
+```
+
+A token switch remounts the workspace, clears the previous query cache, aborts pending downloads and discards drafts, toasts and dialogs. Authorization remains server-side. A second owner requesting the previous job ID receives HTTP 404. Only approved origins can read cross-origin attachment filenames. Imported data and bearer tokens stay out of the build and external font requests are removed.
+
+[Browser regression](../scripts/release_browser.py) builds on the [local API checks](../scripts/integration.mjs). Use a fresh checkout for tests to keep production configuration separate.

@@ -1,10 +1,10 @@
 # 2.0 backend integration notes
 
-Use the [approved contract](../contracts/openapi-v2.json) and [endpoint handoff](V2_API_HANDOFF.md) from PR #4. PR #5 makes the existing paths executable with no changes to either schema. Antigravity owns the UI, client generation and screen tests. The backend team owns this supplement, the database and server tests. Report a proposed schema change in a separate reviewed contract PR.
+Use the [approved contract](../contracts/openapi-v2.json) and [endpoint handoff](V2_API_HANDOFF.md) from PR #4. PR #5 makes the existing paths executable with no changes to either schema. The [combined candidate](RELEASE_2.0.md) includes the frontend from PR #6 and integration fixes. Antigravity owns the UI, client generation and screen tests. The backend team owns this supplement, the database and server tests. Report a proposed schema change in a separate reviewed contract PR.
 
 ## Try the backend
 
-Run `python scripts/demo_v2.py` from the root with backend dependencies installed. It creates its own temporary SQLite file, local bearer token and loopback port, runs both migrations, verifies the served contract, checks actual HTTP responses and removes its temporary directory. No real dataset or provider credentials are required. Existing local installations can also use v1 upload with the two CSVs under datasets/v2. The v1 Swagger page describes v1 only. GET /api/v2/openapi.json requires a valid bearer token.
+Run `python scripts/demo_v2.py` from the root with backend dependencies installed. It creates its own temporary SQLite file, local bearer token and loopback port, runs both migrations, verifies the served contract, checks actual HTTP responses and removes its temporary directory. No real dataset or provider credentials are required. Existing local installations can also use v1 upload with accounts.csv and orders.csv under datasets/v2. Use verified_accounts.csv only for the separate unique-parent join check. The v1 Swagger page describes v1 only. GET /api/v2/openapi.json requires a valid bearer token.
 
 ## Client behavior
 

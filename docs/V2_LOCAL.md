@@ -1,10 +1,10 @@
-# Test the 2.0 backend safely on Windows
+# Test the integrated 2.0 candidate and update safely on Windows
 
-Use the integrated PR checkout while #5 is open. After integration and approval replace the feature branch in the first block with develop. Leave Antigravity's frontend folder and any running frontend edits alone. These steps need Git, Python 3.12 and PowerShell. Stop the previous local API before starting the new one. Do not send the token to anyone.
+Use Git, Python 3.12, Node 24 and PowerShell. Start in the existing DataGuard AI checkout. The review path creates an isolated sibling folder even if you have local edits. Keep private configuration, datasets and credentials outside the repository. Use free loopback ports 8000 and 5173. Leave any existing Antigravity session alone until its owner can stop it.
 
 ## 1. Check the existing checkout
 
-Open PowerShell **inside the existing backend checkout**, usually Code\DataGuard-Backend. Confirm that the printed root is the intended folder. The guard accepts the repository's HTTPS or SSH origin. It stops on tracked changes and untracked files. It never stashes, resets or overwrites ignored files. Do not run it in a frontend checkout.
+Confirm the displayed root and Git status. The guard accepts this repository's HTTPS or SSH origin. It leaves local changes and ignored files where they are.
 
 ```powershell
 $ErrorActionPreference = "Stop"
@@ -15,26 +15,17 @@ $root
 $origin = git remote get-url origin
 if ($origin -notmatch '^(https://github\.com/|git@github\.com:)Abhishi-Samar/DataGuard-AI(\.git)?/?$') { throw "Unexpected origin" }
 git status --short --branch
-$dirty = git status --porcelain --untracked-files=all
-if ($LASTEXITCODE -ne 0 -or $dirty) { throw "Keep this checkout intact. Use a clean checkout for testing." }
-$branch = "feature/v2-backend"
+if ($LASTEXITCODE -ne 0) { throw "Status check failed" }
+$branch = "integration/v2-rc"
 git fetch --no-tags origin "refs/heads/$branch"
 if ($LASTEXITCODE -ne 0) { throw "Fetch failed" }
-$review = "local/v2-" + (Get-Date -Format "yyyyMMdd-HHmmss")
-git switch --no-overwrite-ignore -c $review FETCH_HEAD
-if ($LASTEXITCODE -ne 0) { throw "Switch failed. Keep existing files in place." }
-git log -1 --oneline
+$review = Join-Path (Split-Path $root -Parent) ("DataGuard-RC-" + [guid]::NewGuid())
+git worktree add --detach $review FETCH_HEAD
+if ($LASTEXITCODE -ne 0) { throw "Cannot create the isolated working tree" }
+Set-Location -LiteralPath $review
+git rev-parse HEAD
 git status --short --branch
-```
-
-If this folder has edits, use a new sibling working tree instead of switching. After verifying the remote in step 1, run the following from the backend root. Git stops if the destination is in use.
-
-```powershell
-git fetch --no-tags origin refs/heads/feature/v2-backend
-if ($LASTEXITCODE -ne 0) { throw "Fetch failed" }
-git worktree add --detach ..\DataGuard-V2 FETCH_HEAD
-if ($LASTEXITCODE -ne 0) { throw "Choose an unused sibling path" }
-Set-Location ..\DataGuard-V2
+$review
 ```
 
 ## 2. Verify in isolation
@@ -54,7 +45,18 @@ if ($LASTEXITCODE -ne 0) { throw "Demo failed" }
 & $python scripts/local.py --private-dir (Join-Path $testRoot "fresh")
 ```
 
-The API listens on http://127.0.0.1:8000. Use the newly generated local.token only in the personal token field. For the existing UI use its own terminal on port 5173. For the integrated checkout, in a separate terminal at the same root, run `cd frontend`, `npm ci` and `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort` only in a clean, unused frontend dependency directory. Leave an existing Antigravity session running if it already serves that port. The v1 screens do not expose the new workflows. See [handoff](V2_API_HANDOFF.md).
+In a second PowerShell terminal, open the new folder printed as $review in step 1. Only run npm ci inside this fresh checkout because it replaces node_modules.
+
+```powershell
+Set-Location frontend
+npm ci
+if ($LASTEXITCODE -ne 0) { throw "Dependency install failed" }
+npm run typecheck
+if ($LASTEXITCODE -ne 0) { throw "Type checking failed" }
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Open http://127.0.0.1:5173/dashboard and use the fresh local.token in the personal bearer field. The API listens on http://127.0.0.1:8000. Never paste a token into a command, an issue or a chat. Compare the [walkthrough](RELEASE_2.0.md) with your results.
 
 ## 3. Migrate a copy only when ready
 
@@ -72,3 +74,26 @@ Copy-Item -LiteralPath $source -Destination $copy -Recurse -ErrorAction Stop
 ```
 
 Startup upgrades the copy to 0002 and verifies the key pair. Retain the original folder for rollback and keep using the same copy to retain new work. Do not switch back to the original if you need new revisions. A downgrade drops v2 workflow history. PostgreSQL installations require their own database backup, a test restore and `alembic upgrade head` using the private DG_DATABASE_URL before running the API. Never point the test suite at a live database.
+
+## 4. Update the existing folder only after integration approval
+
+Wait for confirmation that the reviewed fixes are on develop. Stop the test servers and return to the first PowerShell session from step 1. This switches a clean existing folder to a new local branch at the integrated commit. The original branch stays intact. The command stops if files are dirty or would overwrite ignored paths. If it stops, keep using a separate working tree and resolve the local edits independently.
+
+```powershell
+Set-Location -LiteralPath $root
+$origin = git remote get-url origin
+if ($LASTEXITCODE -ne 0 -or $origin -notmatch '^(https://github\.com/|git@github\.com:)Abhishi-Samar/DataGuard-AI(\.git)?/?$') { throw "Unexpected origin" }
+git status --short --branch
+$dirty = git status --porcelain --untracked-files=all
+if ($LASTEXITCODE -ne 0 -or $dirty) { throw "Leave this checkout unchanged" }
+git fetch --no-tags origin refs/heads/develop
+if ($LASTEXITCODE -ne 0) { throw "Fetch failed" }
+$head = git rev-parse FETCH_HEAD
+if ($LASTEXITCODE -ne 0 -or !(git ls-tree --name-only $head docs/RELEASE_2.0.md)) { throw "Integrated release notes missing" }
+git switch --no-overwrite-ignore -c ("local/v2-" + [guid]::NewGuid()) $head
+if ($LASTEXITCODE -ne 0) { throw "Local switch refused" }
+git status --short --branch
+git log -1 --oneline
+```
+
+Use the separate Python environment from step 2 and the migrated copy from step 3. Preserve existing frontend dependencies by running the UI in a fresh worktree at the same commit if the existing folder already contains node_modules. To repeat the isolated procedure after integration, use `develop` as the branch in step 1.

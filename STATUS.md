@@ -1,6 +1,16 @@
 # DataGuard AI 2.0 status
 
-## 31 December 2026
+## 1 January 2027 · Integration candidate
+
+[Draft PR #7](https://github.com/Abhishi-Samar/DataGuard-AI/pull/7) combines backend #5 at `78057f5` and frontend #6 at `1a55cc1` on the approved contract. [Release notes and reproduction steps](docs/RELEASE_2.0.md) supersede the earlier backend-only status. The [Windows guide](docs/V2_LOCAL.md) preserves uncommitted work and private configuration.
+
+- 68 backend and 20 frontend tests passed. Both contracts, generated clients, SQLite and temporary PostgreSQL checks, type checks, production build, Ruff and both ML evaluations passed. ESLint had four Fast Refresh warnings and no errors.
+- The combined browser run confirmed exact and fuzzy evidence, a 10-row original and 9-row approved copy, a reviewed correction with undo and redo, mean North revenue of 40 and a matching JSON download. The old draft disappeared on account change. A direct cross-owner job request returned 404.
+- Four views at two widths passed the automated accessibility and overflow checks. Physical devices and manual screen-reader testing remain outstanding.
+- Docker Compose and Windows setup run in [GitHub Actions](https://github.com/Abhishi-Samar/DataGuard-AI/pull/7/checks). Review the checks at the current head before any merge.
+- Integration still requires approval. No release to main, public deployment or laptop synchronization.
+
+## 31 December 2026 · Backend milestone
 
 [Contract PR #4](https://github.com/Abhishi-Samar/DataGuard-AI/pull/4) merged into develop at a206ce8. [Backend PR #5](https://github.com/Abhishi-Samar/DataGuard-AI/pull/5) implements that baseline on feature/v2-backend. Both published schemas and frontend files are unchanged by the backend PR. Check the PR for live CI status.
 

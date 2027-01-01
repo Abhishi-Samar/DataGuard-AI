@@ -82,3 +82,13 @@ Use a group reference for orphan queries. Table fields live under Record.values.
 ## Recovery and privacy
 
 Errors have a string detail, for example `{"detail":"Stale version. Refresh and review."}`. On 401 reopen the token gate. On 404 clear the unavailable resource. On 409 discard obsolete decisions and reload before resubmitting. On 400 or 422 correct the request, on 413 reduce input size and on 429 back off. For 500 or 503 show a service error. A failed asynchronous job returns HTTP 200 on polling and a safe error string. Keep prior results labeled by revision. Render an empty table when total is zero. Do not substitute example data or expose questions to external providers. See [acceptance criteria](V2_SPEC.md).
+
+## Client integration findings · 1 January 2027
+
+The candidate uses both approved JSON documents unchanged. The transport now exposes `Content-Disposition` to allowed browser origins for v1 and v2 downloads. Existing clients can continue using their fallback filenames. There are no new request fields, response fields, status codes or migration requirements in the integration fixes.
+
+- Filter relationship evidence on `values.kind`. Use `fuzzy_candidate` for approximate suggestions and `orphan` for missing exact references. A child can have both findings. Keep the selected group version and its source revisions with the job.
+- Block preview and scheduling while a pipeline has unsaved edits. Display the actual preview rows and per-step counts. Changing the source invalidates the approval context. Require deliberate approval of the reviewed job, including any removals.
+- Keep explanation feedback separate from v1 decisions. After a review, undo or redo, reload the revision before asking a new question. Treat votes as uncalibrated observations.
+- Use supported prompts such as `Which columns have missing values?` and `What is the average revenue by city?`. Keep history scoped to the dataset revision. Supply an approved group reference for orphan analysis. Use an exact, unique parent for joined aggregates. Label a chart based on one page as such. Use the job export for the bounded result set.
+- Reset page state, polling and pending downloads on owner change. Stop polling deleted jobs. Render empty or rejected results without synthesizing records. The [release walkthrough](RELEASE_2.0.md) gives expected values and reproducible checks.

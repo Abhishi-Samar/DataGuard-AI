@@ -57,7 +57,11 @@ Generated a dedicated v2 client directly from `../contracts/openapi-v2.json` via
     3. Sized React Flow pipeline nodes (`width: 196`) and added `fitViewOptions={{ padding: 0.28 }}`
     4. Wired active route names (`Relationships`, `Pipelines`, `Analytics Assistant`, `Reports & History`, `Settings`) into the top header breadcrumb
 
-## Known Limitations & Backend Coordination
+## Integration update · 1 January 2027
+
+[Candidate verification](../docs/RELEASE_2.0.md) supersedes the coordination notes below. Contract #4 has merged. The isolated candidate runs the actual backend worker from #5 and screens from #6 with follow-up fixes. The API now exposes Content-Disposition to allowed origins. The two feature branches remain separate pending approval.
+
+## Earlier coordination notes · 31 December 2026
 1. **v2 backend runtime not mounted yet**: PR #4 (`feature/v2-contract` @ `7c2f97a`) defines the approved 2.0.0 OpenAPI contract only. Live browser verification against Astra's real v2 Python services (real composite indexing, async database worker, real SHAP/feature effects, real deterministic exploration engine) must run once Astra's `feature/v2-backend` PR merges into `develop`.
 2. **PR #4 dependency**: `feature/v2-frontend` branches from `feature/v2-contract` (`7c2f97a`); merge PR #4 into `develop` before merging this PR so the contract and frontend land cleanly together.
 3. **v1 `CORSMiddleware` header exposure**: `backend/app/main.py` still omits `expose_headers=["Content-Disposition"]`; frontend gracefully uses safe fallback filenames on both v1 and v2 downloads.

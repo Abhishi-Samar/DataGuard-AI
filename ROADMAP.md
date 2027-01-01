@@ -11,7 +11,9 @@
 - [x] Approve the additive 2.0.0 contract in PR #4.
 - [x] Implement relationships, preview pipelines, issue explanations and local analytical queries in PR #5.
 - [x] Verify database upgrades, durable jobs and concurrency. Publish the reproducible evaluation and loopback demo.
-- [ ] Review backend PR #5 and integrate after approval.
-- [ ] Antigravity implements the v2 screens using [the handoff](docs/V2_API_HANDOFF.md). Exercise every v2 screen against authenticated real responses, including error and empty states, at desktop and mobile widths.
+- [x] Verify PRs #5 and #6 together in [draft #7](https://github.com/Abhishi-Samar/DataGuard-AI/pull/7) with real browser uploads, review, exports, account isolation and four v2 workflows.
+- [ ] Obtain approval to integrate both feature PRs and the candidate fixes into develop. Verify the resulting tree and rerun checks.
+- [ ] Expand interaction testing to physical mobile devices, screen readers and additional browsers. Exercise remaining error and empty states.
+- [ ] Get separate approval for main and any public deployment.
 - [ ] Validate on independently labeled data, especially plausible substitutions and identity matches. Measure worker memory on deployment hardware before considering higher limits.
 - [ ] Complete privacy review, backup restore and release checks before deployment.
