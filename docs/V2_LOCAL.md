@@ -2,6 +2,31 @@
 
 Use Git, Python 3.12, Node 24 and PowerShell. Start in the existing DataGuard AI checkout. The review path creates an isolated sibling folder even if you have local edits. Keep private configuration, datasets and credentials outside the repository. Use free loopback ports 8000 and 5173. Leave any existing Antigravity session alone until its owner can stop it.
 
+## Open localhost directly on Windows
+
+This is an alternative to running two development terminals. Use an isolated working tree from step 1 below or open a dedicated copy of the integrated application. Keep it at a stable path. Stop the earlier frontend and API first. The installer checks ports 5173 and 8000 and leaves other processes alone.
+
+Run once from the project root in PowerShell.
+
+```powershell
+.\scripts\windows-app.ps1 -Action Install
+```
+
+The installer looks for the account's existing `.dataguard-ai` folder and for `DataGuard-Private` beside the checkout. If both exist, select one explicitly. If neither exists it creates `.dataguard-ai` under your home directory. For another path, use the following form with your actual private directory. Keep that folder outside Git. For an older v1 database, first use the backup and copy procedure in step 3 and point the installer at the copy. Local setup applies migrations when needed.
+
+```powershell
+.\scripts\windows-app.ps1 -Action Install -PrivateDir "$HOME\Code\DataGuard-Private"
+```
+
+Open [http://localhost:5173](http://localhost:5173). Wait for **Ready** on first installation. After a Windows sign-in allow the local process time to start. Connect using your local.token. The shortcut contains the private directory path, never its contents. It starts the checkout's Python interpreter with `scripts/local.py --app` when you sign in. No npm, Vite, external provider, admin service or separate API terminal is needed for everyday use. The backend remains essential for private data and calculations. A URL alone cannot launch a stopped process.
+
+- To start the installed app manually after an interruption, run `.\scripts\windows-app.ps1 -Action Start`. Supply the same private directory if using a custom location without a registered shortcut.
+- To disable automatic startup, run `.\scripts\windows-app.ps1 -Action Disable` from that checkout. This removes only the matching per-user shortcut. Sign out to end the current process. Data, token and dependencies remain in place.
+- To update, disable startup first, sign out and back in, then install from the reviewed new checkout using the same private directory. Do not run Vite on port 5173 at the same time.
+- To diagnose a startup problem, use `.\.venv\Scripts\python.exe scripts\local.py --app` in the foreground. Add `--private-dir` with your configured path if needed. Check [health](http://localhost:5173/health) on the same port.
+
+For manual single-process use on other platforms, install the backend dependencies, run `npm ci` and `npm run build:desktop` inside a fresh frontend folder, then run `python scripts/local.py --app` from the project root. This command does not register a login item.
+
 ## 1. Check the existing checkout
 
 Confirm the displayed root and Git status. The guard accepts this repository's HTTPS or SSH origin. It leaves local changes and ignored files where they are.

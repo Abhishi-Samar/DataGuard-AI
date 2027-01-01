@@ -66,3 +66,9 @@ flowchart TD
 A token switch remounts the workspace, clears the previous query cache, aborts pending downloads and discards drafts, toasts and dialogs. Authorization remains server-side. A second owner requesting the previous job ID receives HTTP 404. Only approved origins can read cross-origin attachment filenames. Imported data and bearer tokens stay out of the build and external font requests are removed.
 
 [Browser regression](../scripts/release_browser.py) builds on the [local API checks](../scripts/integration.mjs). Use a fresh checkout for tests to keep production configuration separate.
+
+## Desktop startup
+
+An optional desktop build uses the current page origin for every request. The Windows installer starts the built app and registers the same command for the current user's next sign-in. The shortcut carries no bearer credential. The server binds only IPv4 loopback on port 5173 and accepts localhost and 127.0.0.1 as hostnames. A single FastAPI process serves the declared client routes and public bundle assets and runs the existing authenticated API and workflow worker. API errors remain JSON. The UI policy restricts network connections to its own origin. The regular API-only launcher on 8000 and the Vite development workflow remain available separately.
+
+To exercise this mode with [the browser regression](RELEASE_2.0.md), build with `npm run build:desktop`, set `DG_DESKTOP_TEST=1` and run `python scripts/release_browser.py`. The test starts only the combined process in a temporary private directory and checks localhost navigation and refresh before the standard workflow.

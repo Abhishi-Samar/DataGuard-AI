@@ -15,6 +15,16 @@ Run `python scripts/demo_v2.py` after installing backend requirements. The demo 
 
 See [acceptance criteria](docs/V2_SPEC.md), [v2 API handoff](docs/V2_API_HANDOFF.md), [operating limits and examples](docs/V2_RUNTIME.md), [measured results](evaluation/V2.md) and [Windows upgrade](docs/V2_LOCAL.md). See the [2.0 release candidate notes](docs/RELEASE_2.0.md) for the integrated browser workflow, fixes, test scope and remaining release gates. The combined build is under review.
 
+## Open localhost directly on Windows
+
+For everyday use, install once in a dedicated checkout with Python 3.12, Node 24 and Git. Stop the old Vite and API terminals first. Run the following from the project root in PowerShell.
+
+```powershell
+.\scripts\windows-app.ps1 -Action Install
+```
+
+Bookmark [http://localhost:5173](http://localhost:5173). The installer starts the combined app now and adds a shortcut to the current user's Startup folder. On subsequent Windows sign-ins, one local Python process serves both the built frontend and authenticated API. You can close PowerShell after setup. Continue using your personal token. No browser token is saved. See [private folder selection, disabling startup and troubleshooting](docs/V2_LOCAL.md#open-localhost-directly-on-windows).
+
 ## Frontend (React + TypeScript)
 
 The web app lives in `frontend/` and connects to both `/api/v1` (16 operations) and `/api/v2` (28 operations) using generated OpenAPI TypeScript clients (`src/api/generated.ts` and `src/api/generated-v2.ts`).
@@ -26,7 +36,7 @@ The web app lives in `frontend/` and connects to both `/api/v1` (16 operations) 
 | Recharts v2 & React Flow (`@xyflow/react`) | Quality charts, histograms, structured NL charts, relationship graphs, pipeline DAG canvas |
 | `openapi-typescript` v7 & Vitest | Generated contract types and unit/component tests |
 
-### Run the frontend locally
+### Run the frontend for development with a separate API
 
 ```sh
 cd frontend
