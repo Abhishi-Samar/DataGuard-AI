@@ -21,7 +21,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   danger:
     'bg-rose-600 text-white hover:bg-rose-700 active:bg-rose-800 border border-rose-600 shadow-sm shadow-rose-600/20 disabled:opacity-50',
   teal:
-    'bg-teal-600 text-white hover:bg-teal-700 active:bg-teal-800 border border-teal-600 shadow-sm shadow-teal-600/20 disabled:opacity-50',
+    'bg-teal-700 text-white hover:bg-teal-800 active:bg-teal-900 border border-teal-700 shadow-sm shadow-teal-600/20 disabled:opacity-50',
 };
 
 const SIZES: Record<ButtonSize, string> = {

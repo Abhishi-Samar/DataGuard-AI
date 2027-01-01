@@ -40,14 +40,15 @@ interface ThreadEntry {
   label: string;
   datasetName: string;
   datasetVersion: number;
+  datasetId: string;
   groupName?: string;
 }
 
 const SUGGESTIONS = [
   'Which columns have missing values?',
-  'Show quality breakdown for this revision',
-  'List top 5 rows with violations',
-  'Describe numeric columns',
+  'Compare quality before and after cleaning.',
+  'Which records violate quality rules?',
+  'Identify correlations between numerical variables.',
 ];
 
 const INTENTS: V2Plan['intent'][] = [
@@ -67,7 +68,8 @@ const INTENTS: V2Plan['intent'][] = [
 function ExplorationResultCard({ entry }: { entry: ThreadEntry }) {
   const { token } = useAuth();
   const toast = useToast();
-  const jobQuery = useV2Job(entry.jobId);
+  const [jobId, setJobId] = useState(entry.jobId);
+  const jobQuery = useV2Job(jobId);
   const cancelJob = useCancelV2Job();
   const retryJob = useRetryV2Job();
   const [showPlan, setShowPlan] = useState(false);
@@ -80,7 +82,7 @@ function ExplorationResultCard({ entry }: { entry: ThreadEntry }) {
       : null;
 
   const rowsQuery = useV2JobRows(
-    entry.jobId,
+    jobId,
     Boolean(job?.state === 'succeeded' && job.total > 0),
     offset,
     25
@@ -91,9 +93,9 @@ function ExplorationResultCard({ entry }: { entry: ThreadEntry }) {
     try {
       const res = await apiV2.downloadJobResult(
         token,
-        entry.jobId,
+        jobId,
         format,
-        `exploration_${entry.jobId}.${format}`
+        `exploration_${jobId}.${format}`
       );
       toast.push('Results downloaded', 'success', `${res.filename} (${formatBytes(res.bytes)})`);
     } catch (err) {
@@ -123,13 +125,17 @@ function ExplorationResultCard({ entry }: { entry: ThreadEntry }) {
           <Bot className="h-4 w-4" />
         </div>
         <div className="min-w-0 flex-1 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-navy-700 dark:bg-navy-800">
+          {jobQuery.isError && <ErrorBanner error={jobQuery.error} compact />}
+          {rowsQuery.isError && <ErrorBanner error={rowsQuery.error} compact />}
           {job && job.state !== 'succeeded' && (
             <JobTrackerBanner
               job={job}
               cancelling={cancelJob.isPending}
               retrying={retryJob.isPending}
               onCancel={() => cancelJob.mutate({ id: job.id, version: job.version })}
-              onRetry={() => retryJob.mutate({ id: job.id, version: job.version })}
+              onRetry={() => retryJob.mutate({ id: job.id, version: job.version }, {
+                onSuccess: next => { setOffset(0); setJobId(next.id); },
+              })}
             />
           )}
 
@@ -141,7 +147,7 @@ function ExplorationResultCard({ entry }: { entry: ThreadEntry }) {
                   <Badge tone="indigo">
                     {entry.datasetName} · v{entry.datasetVersion}
                   </Badge>
-                  <span className="tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="tabular-nums text-slate-600 dark:text-slate-300">
                     {formatNumber(answer.matched, 0)} matched
                   </span>
                 </div>
@@ -178,7 +184,7 @@ function ExplorationResultCard({ entry }: { entry: ThreadEntry }) {
               )}
 
               {showPlan && (
-                <pre className="overflow-x-auto rounded-xl bg-slate-900 p-3 font-mono text-[11px] text-slate-100">
+                <pre tabIndex={0} aria-label="Analytical query plan" className="overflow-x-auto rounded-xl bg-slate-900 p-3 font-mono text-[11px] text-slate-100">
                   {JSON.stringify(answer.plan, null, 2)}
                 </pre>
               )}
@@ -188,7 +194,7 @@ function ExplorationResultCard({ entry }: { entry: ThreadEntry }) {
                 <StructuredChart
                   chart={answer.chart}
                   records={rowsQuery.data?.items ?? []}
-                  caption={`${answer.chart.y} by ${answer.chart.x}`}
+                  caption={`${answer.chart.y} by ${answer.chart.x}${job && job.total > 25 ? " (current page)" : ""}`}
                 />
               )}
 
@@ -198,7 +204,7 @@ function ExplorationResultCard({ entry }: { entry: ThreadEntry }) {
                   Zero records matched this query. No rows were synthesized.
                 </p>
               ) : (rowsQuery.data?.items ?? []).length > 0 ? (
-                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-navy-700">
+                <div role="region" aria-label="Analytical result table" tabIndex={0} className="overflow-x-auto rounded-xl border border-slate-200 dark:border-navy-700">
                   <table className="w-full min-w-[420px] text-left text-xs">
                     <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-navy-900 dark:text-slate-400">
                       <tr>
@@ -278,7 +284,18 @@ export function ExplorePage() {
   }, [datasets, datasetId]);
 
   const selectedDataset = datasets.find((d) => d.id === datasetId);
-  const selectedGroup = groups.find((g) => g.id === groupId);
+  const related = groups.filter((g) =>
+    g.sources.some((s) => s.id === datasetId && s.version === selectedDataset?.version) &&
+    g.relationships?.some((link) => link.child === datasetId)
+  );
+  const selectedGroup = related.find((g) => g.id === groupId);
+  const outgoing = selectedGroup?.relationships?.filter(r => r.child === datasetId) ?? [];
+  const parent = outgoing.length === 1 && outgoing[0].mode === 'exact'
+    ? datasets.find(d => d.id === outgoing[0].parent) : undefined;
+  const groupColumns = selectedGroup && intent === 'aggregate' ? parent?.columns : selectedDataset?.columns;
+  const turns = thread.filter((entry) =>
+    entry.datasetId === datasetId && entry.datasetVersion === selectedDataset?.version
+  );
 
   if (!isAuthenticated) {
     return (
@@ -318,11 +335,12 @@ export function ExplorePage() {
     submitExploration.mutate(payload, {
       onSuccess: (job) => {
         setThread((prev) => [
-          ...prev,
+          ...prev.slice(-19),
           {
             id: job.id,
             jobId: job.id,
             label,
+            datasetId: selectedDataset.id,
             datasetName: selectedDataset.name,
             datasetVersion: selectedDataset.version,
             groupName: selectedGroup?.name,
@@ -383,7 +401,7 @@ export function ExplorePage() {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Analytics Assistant
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Explore tables using local deterministic questions or structured query plans. Zero
             external LLM transfers, untrusted HTML, or invented values.
           </p>
@@ -418,7 +436,15 @@ export function ExplorePage() {
             <select
               id="dg-exp-ds"
               value={datasetId}
-              onChange={(e) => setDatasetId(e.target.value)}
+              onChange={(e) => {
+                setDatasetId(e.target.value);
+                setGroupId('');
+                setIntent('aggregate');
+                setQuestion('');
+                setMeasure('');
+                setGroupBy('');
+                submitExploration.reset();
+              }}
               className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-navy-600 dark:bg-navy-900 dark:text-white"
             >
               {datasets.map((ds) => (
@@ -430,16 +456,16 @@ export function ExplorePage() {
           </div>
           <div className="flex items-center gap-2">
             <label htmlFor="dg-exp-grp" className="font-medium text-slate-600 dark:text-slate-300">
-              Group (for orphan queries):
+              Confirmed group (orphans or parent aggregates):
             </label>
             <select
               id="dg-exp-grp"
               value={groupId}
-              onChange={(e) => setGroupId(e.target.value)}
+              onChange={(e) => { setGroupId(e.target.value); setGroupBy(''); setIntent(e.target.value ? 'orphans' : 'aggregate'); }}
               className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-navy-600 dark:bg-navy-900 dark:text-white"
             >
               <option value="">None</option>
-              {groups.map((g) => (
+              {related.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name} (v{g.version})
                 </option>
@@ -454,19 +480,19 @@ export function ExplorePage() {
 
       {/* Conversation Thread */}
       <Card>
-        <CardHeader title={`Conversation (${thread.length})`} />
+        <CardHeader title={`Conversation (${turns.length})`} />
         <div className="space-y-5 p-5" style={{ minHeight: '280px' }}>
-          {thread.length === 0 ? (
+          {turns.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-center">
               <Bot className="mb-3 h-10 w-10 text-indigo-500" />
               <p className="text-sm font-semibold text-slate-900 dark:text-white">
                 Ask about {selectedDataset?.name ?? 'your dataset'}
               </p>
-              <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 max-w-md text-xs text-slate-600 dark:text-slate-300">
                 Supported intents return typed tables, reproducible plans and safe structured charts.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
-                {SUGGESTIONS.map((s) => (
+                {(selectedGroup ? ['Which dataset relationships contain orphan records?'] : SUGGESTIONS).map((s) => (
                   <button
                     key={s}
                     type="button"
@@ -480,7 +506,7 @@ export function ExplorePage() {
               </div>
             </div>
           ) : (
-            thread.map((entry) => <ExplorationResultCard key={entry.id} entry={entry} />)
+            turns.map((entry) => <ExplorationResultCard key={entry.id} entry={entry} />)
           )}
         </div>
 
@@ -511,11 +537,11 @@ export function ExplorePage() {
             <form onSubmit={handlePlanSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
               <select
                 value={intent}
-                onChange={(e) => setIntent(e.target.value as V2Plan['intent'])}
+                onChange={(e) => { setIntent(e.target.value as V2Plan['intent']); setMeasure(''); setGroupBy(''); }}
                 aria-label="Plan intent"
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs dark:border-navy-600 dark:bg-navy-900 dark:text-white"
               >
-                {INTENTS.map((it) => (
+                {INTENTS.filter(it => selectedGroup ? it === 'orphans' || (it === 'aggregate' && parent) : it !== 'orphans').map((it) => (
                   <option key={it} value={it}>{it}</option>
                 ))}
               </select>
@@ -537,7 +563,7 @@ export function ExplorePage() {
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs dark:border-navy-600 dark:bg-navy-900 dark:text-white"
               >
                 <option value="">Group by (optional)</option>
-                {(selectedDataset?.columns ?? []).map((c) => (
+                {(groupColumns ?? []).map((c) => (
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>

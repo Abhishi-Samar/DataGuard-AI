@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../lib/useDialogFocus';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -107,7 +108,8 @@ export function RelationshipsPage() {
   const groupQuery = useV2Group(selectedGroupId ?? undefined);
   const group = groupQuery.data ?? null;
   const jobQuery = useV2Job(activeJobId);
-  const job = jobQuery.data ?? null;
+  const job = group && jobQuery.data?.group?.id === group.id &&
+    jobQuery.data.group.version === group.version ? jobQuery.data : null;
   const report =
     job?.state === 'succeeded' && job.result?.kind === 'relationships'
       ? (job.result as V2GroupReport)
@@ -138,7 +140,7 @@ export function RelationshipsPage() {
         setLinkChild(group.sources[0].id);
       }
       if (!linkParent || !group.sources.some((s) => s.id === linkParent) || linkParent === linkChild) {
-        setLinkParent(group.sources[1].id);
+        setLinkParent(group.sources.find((item) => item.id !== (linkChild || group.sources[0].id))!.id);
       }
     }
   }, [group, linkChild, linkParent]);
@@ -166,7 +168,7 @@ export function RelationshipsPage() {
                   v{ref.version}
                 </span>
               </div>
-              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[10px] text-slate-600 dark:text-slate-300">
                 {ds ? `${formatNumber(ds.rows, 0)} rows · ${ds.columns.length} cols` : 'Dataset ref'}
               </p>
               {ds && (
@@ -180,7 +182,7 @@ export function RelationshipsPage() {
                     </span>
                   ))}
                   {ds.columns.length > 4 && (
-                    <span className="text-[9px] text-slate-400">+{ds.columns.length - 4}</span>
+                    <span className="text-[9px] text-slate-600 dark:text-slate-300">+{ds.columns.length - 4}</span>
                   )}
                 </div>
               )}
@@ -270,6 +272,7 @@ export function RelationshipsPage() {
     });
   }, [rowsQuery.data, filterDataset, filterKind, filterQuery]);
 
+  const dialogRef = useDialogFocus(createOpen);
   if (!isAuthenticated) {
     return (
       <div className="mx-auto max-w-2xl py-12">
@@ -314,6 +317,7 @@ export function RelationshipsPage() {
       {
         onSuccess: (created) => {
           toast.push('Group created', 'success', `${created.name} ready for key discovery.`);
+          setActiveJobId(null);
           setSelectedGroupId(created.id);
           setCreateOpen(false);
           setNewGroupName('');
@@ -339,7 +343,7 @@ export function RelationshipsPage() {
       return;
     }
     const compare: V2Pair[] =
-      linkCompareLeft.trim() && linkCompareRight.trim()
+      linkMode === 'exact' && linkCompareLeft.trim() && linkCompareRight.trim()
         ? [{ left: linkCompareLeft.trim(), right: linkCompareRight.trim() }]
         : [];
 
@@ -435,6 +439,9 @@ export function RelationshipsPage() {
   const runAnalysis = () => {
     if (!group) return;
     setEvidenceOffset(0);
+    setFilterDataset('');
+    setFilterKind('');
+    setFilterQuery('');
     analyzeGroup.mutate(
       { id: group.id, version: group.version },
       {
@@ -472,7 +479,7 @@ export function RelationshipsPage() {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Cross-Dataset Relationships
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Group 2–6 version-pinned tables, discover candidate keys, confirm links and audit orphans,
             duplicates, conflicts and fuzzy matches.
           </p>
@@ -526,7 +533,7 @@ export function RelationshipsPage() {
                         </span>
                         <Badge tone="neutral">v{g.version}</Badge>
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
                         {g.sources.length} tables · {(g.relationships ?? []).length} confirmed links
                       </p>
                     </button>
@@ -549,7 +556,7 @@ export function RelationshipsPage() {
                         </h2>
                         <Badge tone="indigo">v{group.version}</Badge>
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
                         Members: {group.sources.map((s) => `${datasetById.get(s.id)?.name ?? s.id} (v${s.version})`).join(', ')}
                       </p>
                     </div>
@@ -568,7 +575,7 @@ export function RelationshipsPage() {
                         size="sm"
                         aria-label="Delete group"
                         onClick={() => setDeleteTarget(group)}
-                        className="text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15"
+                        className="text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -655,7 +662,7 @@ export function RelationshipsPage() {
                               {m.compatible ? 'Compatible' : 'Mismatch'}
                             </Badge>
                           </div>
-                          <div className="mt-2.5 flex flex-wrap gap-3 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                          <div className="mt-2.5 flex flex-wrap gap-3 text-[11px] font-mono text-slate-600 dark:text-slate-300">
                             <span>cov: {m.coverage.toFixed(3)}</span>
                             <span>name: {m.name_similarity.toFixed(3)}</span>
                             <span>rank: {m.rank_score.toFixed(3)}</span>
@@ -682,7 +689,7 @@ export function RelationshipsPage() {
                 {report && report.keys.length > 0 && (
                   <Card>
                     <CardHeader title="Candidate Keys" />
-                    <div className="overflow-x-auto">
+                    <div role="region" aria-label="Candidate keys" tabIndex={0} className="overflow-x-auto">
                       <table className="w-full min-w-[500px] text-left text-xs">
                         <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-navy-900 dark:text-slate-400">
                           <tr>
@@ -763,8 +770,9 @@ export function RelationshipsPage() {
                               <Button
                                 size="xs"
                                 variant="ghost"
+                                aria-label={`Remove relationship ${idx + 1}`}
                                 onClick={() => removeLink(idx)}
-                                className="text-slate-400 hover:text-rose-600"
+                                className="text-slate-600 dark:text-slate-300 hover:text-rose-600"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
@@ -837,6 +845,7 @@ export function RelationshipsPage() {
                               min={0.5}
                               max={1}
                               step={0.01}
+                              aria-label="Fuzzy matching threshold"
                               value={linkThreshold}
                               onChange={(e) => setLinkThreshold(Number(e.target.value))}
                               className="w-full accent-indigo-600"
@@ -849,6 +858,7 @@ export function RelationshipsPage() {
                               type="text"
                               value={linkCompareLeft}
                               onChange={(e) => setLinkCompareLeft(e.target.value)}
+                              aria-label="Child comparison field"
                               placeholder="Compare left col"
                               className="w-1/2 rounded-lg border border-slate-200 bg-white px-2 py-2 font-mono text-xs dark:border-navy-600 dark:bg-navy-900 dark:text-white"
                             />
@@ -856,6 +866,7 @@ export function RelationshipsPage() {
                               type="text"
                               value={linkCompareRight}
                               onChange={(e) => setLinkCompareRight(e.target.value)}
+                              aria-label="Parent comparison field"
                               placeholder="Compare right col"
                               className="w-1/2 rounded-lg border border-slate-200 bg-white px-2 py-2 font-mono text-xs dark:border-navy-600 dark:bg-navy-900 dark:text-white"
                             />
@@ -894,7 +905,7 @@ export function RelationshipsPage() {
                       title="Side-by-Side Schema Comparison"
                       description="Column presence across member datasets in this group."
                     />
-                    <div className="overflow-x-auto">
+                    <div role="region" aria-label="Schema comparison" tabIndex={0} className="overflow-x-auto">
                       <table className="w-full min-w-[480px] text-left text-xs">
                         <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-navy-900 dark:text-slate-400">
                           <tr>
@@ -976,16 +987,19 @@ export function RelationshipsPage() {
                         <option value="incomplete">Incomplete keys</option>
                         <option value="duplicate">Duplicates</option>
                         <option value="conflict">Conflicts</option>
-                        <option value="fuzzy">Fuzzy candidates</option>
+                        <option value="fuzzy_candidate">Fuzzy candidates</option>
+                        <option value="incomplete_parent">Incomplete parent keys</option>
+                        <option value="repeated_child">Repeated child keys</option>
                         <option value="mismatch">Field mismatches</option>
                       </select>
                       <div className="relative">
-                        <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                        <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-600 dark:text-slate-300" />
                         <input
                           type="search"
                           value={filterQuery}
                           onChange={(e) => setFilterQuery(e.target.value)}
-                          placeholder="Search evidence…"
+                          aria-label="Search this page of evidence"
+                          placeholder="Search this page…"
                           className="rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs dark:border-navy-600 dark:bg-navy-900 dark:text-white"
                         />
                       </div>
@@ -995,7 +1009,7 @@ export function RelationshipsPage() {
                         Zero cross-dataset issues returned for the confirmed links.
                       </p>
                     ) : (
-                      <div className="overflow-x-auto">
+                      <div role="region" aria-label="Validation evidence" tabIndex={0} className="overflow-x-auto">
                         <table className="w-full min-w-[680px] text-left text-xs">
                           <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-navy-900 dark:text-slate-400">
                             <tr>
@@ -1078,6 +1092,8 @@ export function RelationshipsPage() {
       {createOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
+          ref={dialogRef}
+          onKeyDown={e => { if (e.key === 'Escape') setCreateOpen(false); }}
           role="dialog"
           aria-modal="true"
           aria-labelledby="create-group-title"
@@ -1136,7 +1152,7 @@ export function RelationshipsPage() {
                             />
                             <span className="font-medium text-slate-900 dark:text-white">{ds.name}</span>
                           </span>
-                          <span className="font-mono text-slate-400">v{ds.version} · {ds.rows} rows</span>
+                          <span className="font-mono text-slate-600 dark:text-slate-300">v{ds.version} · {ds.rows} rows</span>
                         </label>
                       );
                     })}

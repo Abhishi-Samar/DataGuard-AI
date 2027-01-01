@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../lib/useDialogFocus';
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -76,6 +77,8 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorBanner } from '../components/ui/ErrorBanner';
 import { PageSkeleton } from '../components/ui/Skeleton';
+import { RuleFields } from '../components/v2/RuleFields';
+import { PreviewEvidence } from '../components/v2/PreviewEvidence';
 import { JobTrackerBanner } from '../components/v2/JobTrackerBanner';
 import { V2UnavailableNotice } from '../components/v2/V2UnavailableNotice';
 
@@ -122,7 +125,12 @@ export function PipelinesPage() {
   const activePipeline = pipelines.find((p) => p.id === selectedPipelineId) ?? null;
 
   const jobQuery = useV2Job(activeJobId);
-  const job = jobQuery.data ?? null;
+  const dirty = Boolean(activePipeline && (name.trim() !== activePipeline.name ||
+    JSON.stringify(steps) !== JSON.stringify(activePipeline.steps)));
+  const pinned = jobQuery.data?.sources[0];
+  const job = activePipeline && !dirty && jobQuery.data?.pipeline?.id === activePipeline.id &&
+    jobQuery.data.pipeline.version === activePipeline.version && pinned?.id === sourceDatasetId &&
+    pinned.version === datasets.find(d => d.id === sourceDatasetId)?.version ? jobQuery.data : null;
   const report =
     job?.state === 'succeeded' && job.result?.kind === 'pipeline'
       ? (job.result as V2PipelineReport)
@@ -164,7 +172,10 @@ export function PipelinesPage() {
       toast.push('Step limit', 'warning', 'Pipelines support up to 20 steps.');
       return;
     }
-    const id = `${op}_${steps.length + 1}`;
+    if (!PIPELINE_STEP_CATALOG.some(item => item.op === op)) return;
+    let n = steps.length + 1;
+    while (steps.some(step => step.id === `${op}_${n}`)) n++;
+    const id = `${op}_${n}`;
     const prevId = steps.length > 0 ? [steps[steps.length - 1].id] : [];
     const defaultCol = sourceDataset?.columns[0] ?? 'column';
     const created = createDefaultStep(op, id, defaultCol, prevId);
@@ -224,7 +235,7 @@ export function PipelinesPage() {
                 <span className="truncate text-[10px] font-bold uppercase tracking-wider" style={{ color: meta?.color }}>
                   {step.op}
                 </span>
-                <span className="shrink-0 font-mono text-[10px] text-slate-400">#{idx + 1}</span>
+                <span className="shrink-0 font-mono text-[10px] text-slate-600 dark:text-slate-300">#{idx + 1}</span>
               </div>
               <p className="mt-0.5 truncate font-mono text-xs font-semibold text-slate-900 dark:text-white">
                 {step.id}
@@ -288,7 +299,7 @@ export function PipelinesPage() {
   };
 
   const handlePreview = () => {
-    if (!activePipeline || !sourceDataset) {
+    if (dirty || !activePipeline || !sourceDataset) {
       toast.push('Save & select source', 'warning', 'Save the pipeline and choose an input dataset first.');
       return;
     }
@@ -324,6 +335,7 @@ export function PipelinesPage() {
     }
   };
 
+  const dialogRef = useDialogFocus(Boolean(approveOpen && job && report));
   const handleApprove = () => {
     if (!job || !derivedName.trim()) return;
     const needsRemovalConsent = (report?.removed ?? 0) > 0;
@@ -401,7 +413,7 @@ export function PipelinesPage() {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Cleaning Pipeline Builder
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Build reusable, versioned cleaning workflows with dry-run previews and explicit approval.
             No original dataset is ever modified directly.
           </p>
@@ -458,7 +470,7 @@ export function PipelinesPage() {
                     }`}
                   >
                     <p className="truncate text-xs">{p.name}</p>
-                    <p className="font-mono text-[10px] text-slate-400">v{p.version} · {p.steps.length} steps</p>
+                    <p className="font-mono text-[10px] text-slate-600 dark:text-slate-300">v{p.version} · {p.steps.length} steps</p>
                   </button>
                   <div className="flex shrink-0 items-center gap-1">
                     <button
@@ -470,7 +482,7 @@ export function PipelinesPage() {
                           { onSuccess: (copy) => { loadPipeline(copy); toast.push('Pipeline duplicated', 'success'); } }
                         )
                       }
-                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-navy-700"
+                      className="rounded p-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-navy-700"
                     >
                       <Copy className="h-3.5 w-3.5" />
                     </button>
@@ -478,7 +490,7 @@ export function PipelinesPage() {
                       type="button"
                       aria-label={`Delete ${p.name}`}
                       onClick={() => setDeleteTarget(p)}
-                      className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15"
+                      className="rounded p-1 text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -489,7 +501,7 @@ export function PipelinesPage() {
           )}
           {(templatesQuery.data ?? []).length > 0 && (
             <div className="border-t border-slate-100 p-3 dark:border-navy-700">
-              <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 Templates
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -528,7 +540,7 @@ export function PipelinesPage() {
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={sourceDatasetId}
-                onChange={(e) => setSourceDatasetId(e.target.value)}
+                onChange={(e) => { setActiveJobId(null); setApproveOpen(false); setSourceDatasetId(e.target.value); }}
                 aria-label="Input dataset"
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-navy-600 dark:bg-navy-900 dark:text-white"
               >
@@ -550,7 +562,7 @@ export function PipelinesPage() {
               <Button
                 size="sm"
                 variant="primary"
-                disabled={!activePipeline || !sourceDataset || validationErrors.length > 0}
+                disabled={dirty || !activePipeline || !sourceDataset || validationErrors.length > 0}
                 loading={previewPipeline.isPending}
                 onClick={handlePreview}
               >
@@ -572,6 +584,7 @@ export function PipelinesPage() {
             </div>
           </Card>
 
+          {dirty && <p role="status" className="text-sm">Save these edits before previewing or scheduling. Downloads use the last saved version.</p>}
           {/* Validation errors */}
           {validationErrors.length > 0 && (
             <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-200">
@@ -585,7 +598,7 @@ export function PipelinesPage() {
 
           {/* Palette */}
           <Card className="p-3.5">
-            <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
               Operation palette (click or drag onto canvas)
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -646,7 +659,7 @@ export function PipelinesPage() {
                         onClick={() => setSelectedStepId(step.id)}
                         className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
                       >
-                        <span className="font-mono text-xs text-slate-400">#{idx + 1}</span>
+                        <span className="font-mono text-xs text-slate-600 dark:text-slate-300">#{idx + 1}</span>
                         <Badge tone="indigo">{step.op}</Badge>
                         <span className="truncate font-mono text-xs font-semibold text-slate-900 dark:text-white">
                           {step.id}
@@ -672,7 +685,7 @@ export function PipelinesPage() {
             {/* Step Config Inspector */}
             <Card className="p-4 xl:col-span-5">
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   Step configuration
                 </h3>
                 {selectedStep && (
@@ -684,7 +697,7 @@ export function PipelinesPage() {
               </div>
 
               {!selectedStep ? (
-                <p className="py-8 text-center text-xs text-slate-400">
+                <p className="py-8 text-center text-xs text-slate-600 dark:text-slate-300">
                   Select a step on the canvas or step list to configure its parameters.
                 </p>
               ) : (
@@ -733,17 +746,17 @@ export function PipelinesPage() {
                     <>
                       <input
                         type="text"
-                        value={selectedStep.columns.join(', ')}
+                        aria-label="Step columns" value={selectedStep.columns.join(',')}
                         onChange={(e) =>
                           updateStep(selectedStep.id, {
-                            columns: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                            columns: e.target.value.split(',').map((s) => s.trim()),
                           })
                         }
                         placeholder="Columns (comma-separated)"
                         className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono dark:border-navy-600 dark:bg-navy-900 dark:text-white"
                       />
                       <select
-                        value={selectedStep.method}
+                        aria-label="Transformation method" value={selectedStep.method}
                         onChange={(e) =>
                           updateStep(selectedStep.id, {
                             method: e.target.value as 'strip' | 'lower' | 'upper' | 'casefold',
@@ -763,13 +776,14 @@ export function PipelinesPage() {
                     <>
                       <input
                         type="text"
+                        aria-label="Step column"
                         value={selectedStep.column}
                         onChange={(e) => updateStep(selectedStep.id, { column: e.target.value })}
                         placeholder="Column"
                         className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono dark:border-navy-600 dark:bg-navy-900 dark:text-white"
                       />
                       <select
-                        value={selectedStep.method}
+                        aria-label="Transformation method" value={selectedStep.method}
                         onChange={(e) => {
                           const m = e.target.value as 'constant' | 'median' | 'mean' | 'mode';
                           updateStep(selectedStep.id, { method: m, value: m === 'constant' ? '' : null });
@@ -797,12 +811,13 @@ export function PipelinesPage() {
                     <>
                       <input
                         type="text"
+                        aria-label="Step column"
                         value={selectedStep.column}
                         onChange={(e) => updateStep(selectedStep.id, { column: e.target.value })}
                         className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono dark:border-navy-600 dark:bg-navy-900 dark:text-white"
                       />
                       <select
-                        value={selectedStep.to}
+                        aria-label="Conversion or rename target" value={selectedStep.to}
                         onChange={(e) =>
                           updateStep(selectedStep.id, { to: e.target.value as 'text' | 'number' | 'date' | 'boolean' })
                         }
@@ -820,10 +835,11 @@ export function PipelinesPage() {
                     <>
                       <input
                         type="text"
-                        value={selectedStep.keys.join(', ')}
+                        aria-label="Duplicate key columns"
+                        value={selectedStep.keys.join(',')}
                         onChange={(e) =>
                           updateStep(selectedStep.id, {
-                            keys: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                            keys: e.target.value.split(',').map((s) => s.trim()),
                           })
                         }
                         placeholder="Key columns (comma-separated)"
@@ -845,6 +861,7 @@ export function PipelinesPage() {
                     <>
                       <input
                         type="text"
+                        aria-label="Step column"
                         value={selectedStep.column}
                         onChange={(e) => updateStep(selectedStep.id, { column: e.target.value })}
                         className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono dark:border-navy-600 dark:bg-navy-900 dark:text-white"
@@ -856,7 +873,7 @@ export function PipelinesPage() {
                           min={0.5}
                           max={1}
                           step={0.01}
-                          value={selectedStep.threshold}
+                          aria-label="Similarity threshold" value={selectedStep.threshold}
                           onChange={(e) => updateStep(selectedStep.id, { threshold: Number(e.target.value) })}
                           className="flex-1 accent-indigo-600"
                         />
@@ -869,6 +886,7 @@ export function PipelinesPage() {
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="text"
+                        aria-label="Step column"
                         value={selectedStep.column}
                         onChange={(e) => updateStep(selectedStep.id, { column: e.target.value })}
                         placeholder="From"
@@ -876,7 +894,7 @@ export function PipelinesPage() {
                       />
                       <input
                         type="text"
-                        value={selectedStep.to}
+                        aria-label="Conversion or rename target" value={selectedStep.to}
                         onChange={(e) => updateStep(selectedStep.id, { to: e.target.value })}
                         placeholder="To"
                         className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono dark:border-navy-600 dark:bg-navy-900 dark:text-white"
@@ -887,10 +905,14 @@ export function PipelinesPage() {
                   {(selectedStep.op === 'validate' || selectedStep.op === 'select') && (
                     <input
                       type="text"
-                      value={selectedStep.columns.join(', ')}
+                      aria-label="Step columns" value={selectedStep.columns.join(',')}
                       onChange={(e) =>
                         updateStep(selectedStep.id, {
-                          columns: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                          columns: e.target.value.split(',').map((s) => s.trim()),
+                          ...(selectedStep.op === 'validate' && {
+                            types: Object.fromEntries(Object.entries(selectedStep.types ?? {}).filter(([key]) =>
+                              e.target.value.split(',').map(c => c.trim()).includes(key))),
+                          }),
                         })
                       }
                       placeholder="Columns (comma-separated)"
@@ -898,6 +920,21 @@ export function PipelinesPage() {
                     />
                   )}
 
+                  {selectedStep.op === 'validate' && selectedStep.columns.filter(Boolean).map((column, i) =>
+                    <label className="block" key={i}>Expected type for {column}
+                      <select className="ml-2 rounded border p-1 dark:bg-navy-900" value={selectedStep.types?.[column] ?? ''}
+                        onChange={e => {
+                          const types = new Map(Object.entries(selectedStep.types ?? {}));
+                          if (e.target.value) types.set(column, e.target.value as 'text' | 'number' | 'date' | 'boolean');
+                          else types.delete(column);
+                          updateStep(selectedStep.id, { types: Object.fromEntries(types) });
+                        }}>
+                        <option value="">Any</option>
+                        {['text','number','date','boolean'].map(t => <option key={t}>{t}</option>)}
+                      </select>
+                    </label>)}
+                  {selectedStep.op === 'rules' && <RuleFields key={selectedStep.id} rules={selectedStep.rules}
+                    onChange={rules => updateStep(selectedStep.id, { rules })} />}
                   {selectedStep.op === 'filter' && (
                     <div className="grid grid-cols-3 gap-2">
                       <input
@@ -910,7 +947,7 @@ export function PipelinesPage() {
                         className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono dark:border-navy-600 dark:bg-navy-900 dark:text-white"
                       />
                       <select
-                        value={selectedStep.where.operator}
+                        aria-label="Filter operator" value={selectedStep.where.operator}
                         onChange={(e) =>
                           updateStep(selectedStep.id, {
                             where: { ...selectedStep.where, operator: e.target.value as typeof selectedStep.where.operator },
@@ -936,7 +973,7 @@ export function PipelinesPage() {
 
                   {selectedStep.op === 'export' && (
                     <select
-                      value={selectedStep.format}
+                      aria-label="File format" value={selectedStep.format}
                       onChange={(e) =>
                         updateStep(selectedStep.id, { format: e.target.value as 'csv' | 'json' | 'xlsx' })
                       }
@@ -991,6 +1028,9 @@ export function PipelinesPage() {
                 }
               />
               <div className="space-y-5 p-5">
+                <p className="text-sm">Source {sourceDataset?.name} · v{pinned?.version} · {report.columns.join(', ')}</p>
+                {report.warnings.map(w => <p key={w} className="text-xs">{w}</p>)}
+                <PreviewEvidence key={job.id} jobId={job.id} />
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={qualityChartData} margin={{ top: 8, right: 16, left: -12, bottom: 4 }}>
@@ -1013,7 +1053,7 @@ export function PipelinesPage() {
                   </ResponsiveContainer>
                 </div>
 
-                <div className="overflow-x-auto">
+                <div role="region" aria-label="Pipeline step results" tabIndex={0} className="overflow-x-auto">
                   <table className="w-full min-w-[600px] text-left text-xs">
                     <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-navy-900 dark:text-slate-400">
                       <tr>
@@ -1069,7 +1109,7 @@ export function PipelinesPage() {
                   <Button
                     size="xs"
                     variant="secondary"
-                    disabled={!sourceDataset}
+                    disabled={dirty || !sourceDataset || validationErrors.length > 0}
                     loading={createSchedule.isPending}
                     onClick={() =>
                       sourceDataset &&
@@ -1126,6 +1166,8 @@ export function PipelinesPage() {
       {approveOpen && job && report && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
+          ref={dialogRef}
+          onKeyDown={e => { if (e.key === 'Escape') setApproveOpen(false); }}
           role="dialog"
           aria-modal="true"
           aria-labelledby="approve-pipeline-title"

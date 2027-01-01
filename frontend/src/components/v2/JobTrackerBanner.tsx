@@ -39,7 +39,7 @@ export function JobTrackerBanner({
             {job.progress}%
           </span>
           {job.retry_of && (
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="text-[11px] text-slate-600 dark:text-slate-300">
               Retry of <code className="font-mono">{job.retry_of}</code>
             </span>
           )}
@@ -70,7 +70,11 @@ export function JobTrackerBanner({
       {/* Real backend-reported progress bar */}
       <div
         className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-navy-700"
-        aria-label={`Job progress ${job.progress} percent`}
+        role="progressbar"
+        aria-label="Job progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={job.progress}
       >
         <div
           className={`h-full rounded-full transition-all duration-300 ${
@@ -93,7 +97,7 @@ export function JobTrackerBanner({
       )}
 
       {isActive && (
-        <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+        <p className="mt-2 text-[11px] text-slate-600 dark:text-slate-300">
           Polling backend every 2.5 seconds until completion. Progress reflects server-reported state only.
         </p>
       )}
@@ -102,7 +106,7 @@ export function JobTrackerBanner({
         <ol className="mt-3 max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-100 bg-slate-50 p-3 font-mono text-[11px] text-slate-700 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300">
           {job.logs.map((entry, idx) => (
             <li key={idx} className="flex flex-wrap gap-2">
-              <span className="shrink-0 text-slate-400">{formatTimestamp(entry.at)}</span>
+              <span className="shrink-0 text-slate-600 dark:text-slate-300">{formatTimestamp(entry.at)}</span>
               {entry.step !== null && entry.step !== undefined && (
                 <span className="text-indigo-600 dark:text-indigo-400">[step {entry.step}]</span>
               )}

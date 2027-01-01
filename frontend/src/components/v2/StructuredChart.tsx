@@ -97,7 +97,7 @@ export function StructuredChart({
       </div>
 
       {view === 'table' ? (
-        <div className="max-h-64 overflow-auto rounded-xl border border-slate-100 dark:border-navy-700">
+        <div role="region" aria-label="Chart data table" tabIndex={0} className="max-h-64 overflow-auto rounded-xl border border-slate-100 dark:border-navy-700">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-navy-800">
               <tr>

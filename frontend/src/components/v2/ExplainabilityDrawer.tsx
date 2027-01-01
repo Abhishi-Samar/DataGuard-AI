@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../../lib/useDialogFocus';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -57,6 +58,7 @@ export function ExplainabilityDrawer({
     return () => window.removeEventListener('keydown', onKey);
   }, [issue, onClose]);
 
+  const dialogRef = useDialogFocus(Boolean(issue));
   if (!issue) return null;
 
   const data = explainQuery.data;
@@ -98,6 +100,7 @@ export function ExplainabilityDrawer({
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex justify-end bg-slate-950/60 backdrop-blur-xs"
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="explain-drawer-title"
@@ -114,7 +117,7 @@ export function ExplainabilityDrawer({
                 {issue.certainty === 'observed' ? 'Observed violation' : 'Suspected anomaly'}
               </Badge>
               <Badge tone="indigo">{issue.category}</Badge>
-              <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-mono text-xs text-slate-600 dark:text-slate-300">
                 Row #{issue.row_id}
                 {issue.column ? ` · ${issue.column}` : ''} · v{datasetVersion}
               </span>
@@ -130,7 +133,7 @@ export function ExplainabilityDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close explanation drawer"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-750 dark:hover:text-white"
+            className="rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-750 dark:hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
@@ -139,7 +142,7 @@ export function ExplainabilityDrawer({
         {/* Body */}
         <div className="flex-1 space-y-5 overflow-y-auto p-6">
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-navy-700 dark:bg-navy-800/60">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
               Original value at v{datasetVersion}
             </p>
             <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 dark:text-white">
@@ -185,7 +188,7 @@ export function ExplainabilityDrawer({
                     }}
                   />
                 </div>
-                <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="mt-2 text-[11px] text-slate-600 dark:text-slate-300">
                   Agreement count reflects raw detector votes, not probability or factual confidence.
                 </p>
               </div>
@@ -212,7 +215,7 @@ export function ExplainabilityDrawer({
                     Per-Detector Evidence ({data.detectors.length})
                   </h3>
                 </div>
-                <div className="overflow-x-auto">
+                <div role="region" aria-label="Per-detector evidence" tabIndex={0} className="overflow-x-auto">
                   <table className="w-full min-w-[480px] text-left text-xs">
                     <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-navy-900/70 dark:text-slate-400">
                       <tr>
@@ -228,7 +231,7 @@ export function ExplainabilityDrawer({
                         <tr key={det.name}>
                           <td className="px-4 py-2">
                             <p className="font-semibold text-slate-900 dark:text-white">{det.name}</p>
-                            <p className="text-[10px] text-slate-400">{det.method}</p>
+                            <p className="text-[10px] text-slate-600 dark:text-slate-300">{det.method}</p>
                           </td>
                           <td className="px-3 py-2">
                             <Badge tone={det.status === 'fitted' ? 'teal' : 'neutral'}>
@@ -241,7 +244,7 @@ export function ExplainabilityDrawer({
                             ) : det.flagged === false ? (
                               <Badge tone="neutral">Clear</Badge>
                             ) : (
-                              <span className="text-slate-400">Abstained</span>
+                              <span className="text-slate-600 dark:text-slate-300">Abstained</span>
                             )}
                           </td>
                           <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
@@ -249,7 +252,7 @@ export function ExplainabilityDrawer({
                               ? formatNumber(det.score, 4)
                               : '—'}
                           </td>
-                          <td className="px-4 py-2 text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                          <td className="px-4 py-2 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
                             {det.threshold !== null && det.threshold !== undefined
                               ? formatNumber(det.threshold, 4)
                               : '—'}
@@ -267,7 +270,7 @@ export function ExplainabilityDrawer({
                   <h3 className="mb-1 text-xs font-semibold text-slate-900 dark:text-white">
                     Feature Contribution / Standardized Signals
                   </h3>
-                  <p className="mb-3 text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mb-3 text-[11px] text-slate-600 dark:text-slate-300">
                     Raw feature magnitudes returned by the backend (not probabilities).
                   </p>
                   <div className="h-56">
@@ -352,7 +355,7 @@ export function ExplainabilityDrawer({
                     <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                       Detection Feedback (separate from edits)
                     </h3>
-                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
                       Recording feedback never edits cells, triggers retraining, or replaces your v1
                       accept/reject decision.
                     </p>

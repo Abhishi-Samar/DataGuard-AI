@@ -11,7 +11,7 @@ export interface StepMeta {
 export const PIPELINE_STEP_CATALOG: StepMeta[] = [
   { op: 'validate', label: 'Validate Types', group: 'Inspect', description: 'Check column presence and expected scalar types.', color: '#3b82f6' },
   { op: 'rules', label: 'Domain Rules', group: 'Inspect', description: 'Evaluate explicit min/max/list/before/product/map/unique rules.', color: '#6366f1' },
-  { op: 'anomalies', label: 'Detect Anomalies', group: 'Inspect', description: 'Run statistical & multivariate anomaly checks.', color: '#f59e0b' },
+  { op: 'anomalies', label: 'Detect Anomalies', group: 'Inspect', description: 'Check Z, modified Z and IQR fences.', color: '#f59e0b' },
   { op: 'score', label: 'Quality Score', group: 'Inspect', description: 'Compute six-dimension observable quality score.', color: '#0d9488' },
   { op: 'normalize', label: 'Normalize Text', group: 'Clean', description: 'Trim whitespace or unify case across columns.', color: '#0ea5e9' },
   { op: 'convert', label: 'Convert Type', group: 'Clean', description: 'Coerce a column to text, number, date, or boolean.', color: '#06b6d4' },
@@ -117,6 +117,21 @@ export function validatePipelineDefinition(def: V2Definition): PipelineValidatio
     if (step.op === 'duplicates' && step.keys.length === 0) {
       errors.push({ stepId: step.id, message: `Duplicates step "${step.id}" needs at least one key column.` });
     }
+    const cols = 'columns' in step ? step.columns : 'keys' in step ? step.keys : [];
+    if (cols.some(c => !c.trim()) || new Set(cols).size !== cols.length) {
+      errors.push({stepId: step.id, message: 'Supply distinct, nonempty column names.'});
+    }
+    if (step.op === 'filter' && step.where.operator !== 'missing' && step.where.value == null) {
+      errors.push({stepId: step.id, message: 'Provide a comparison value for the filter.'});
+    }
+    if (step.op === 'rules' && step.rules.some(rule =>
+      !rule.column.trim() ||
+      (['min','max'].includes(rule.op) && typeof rule.value !== 'number') ||
+      (['before','equals_product','maps_to'].includes(rule.op) && !rule.other?.trim()) ||
+      (rule.op === 'equals_product' && !rule.factor?.trim()) ||
+      (rule.op === 'one_of' && (!Array.isArray(rule.value) || !rule.value.length)) ||
+      (rule.op === 'maps_to' && (!rule.value || typeof rule.value !== 'object' || Array.isArray(rule.value) || !Object.keys(rule.value).length))
+    )) errors.push({stepId: step.id, message: 'Complete the rule fields before saving.'});
     if (step.op === 'match' && (step.threshold < 0.5 || step.threshold > 1)) {
       errors.push({ stepId: step.id, message: `Match step "${step.id}" threshold must be between 0.5 and 1.0.` });
     }

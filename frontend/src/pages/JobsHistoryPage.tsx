@@ -25,7 +25,8 @@ export function JobsHistoryPage() {
   const availability = useV2Availability();
   const datasetsQuery = useDatasets();
   const [stateFilter, setStateFilter] = useState<V2JobState | ''>('');
-  const jobsQuery = useV2Jobs({ offset: 0, limit: 50, state: stateFilter || undefined });
+  const [offset, setOffset] = useState(0);
+  const jobsQuery = useV2Jobs({ offset, limit: 50, state: stateFilter || undefined });
   const cancelJob = useCancelV2Job();
   const retryJob = useRetryV2Job();
 
@@ -55,7 +56,7 @@ export function JobsHistoryPage() {
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
           Reports & Job History
         </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
           Monitor async v2 jobs and jump straight to any dataset&apos;s audit log and exportable HTML report.
         </p>
       </div>
@@ -73,7 +74,7 @@ export function JobsHistoryPage() {
             action={
               <select
                 value={stateFilter}
-                onChange={(e) => setStateFilter(e.target.value as V2JobState | '')}
+                onChange={(e) => { setOffset(0); setStateFilter(e.target.value as V2JobState | ''); }}
                 aria-label="Filter job state"
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-navy-600 dark:bg-navy-900 dark:text-white"
               >
@@ -105,7 +106,7 @@ export function JobsHistoryPage() {
                   {(jobsQuery.data?.items ?? []).map((job) => (
                     <tr key={job.id}>
                       <td className="px-4 py-2.5 font-mono text-slate-900 dark:text-white">
-                        {job.id} <span className="text-slate-400">v{job.version}</span>
+                        {job.id} <span className="text-slate-600 dark:text-slate-300">v{job.version}</span>
                       </td>
                       <td className="px-3 py-2.5"><Badge tone="indigo">{job.kind}</Badge></td>
                       <td className="px-3 py-2.5"><JobStatusBadge state={job.state} /></td>
@@ -145,6 +146,12 @@ export function JobsHistoryPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          {(offset > 0 || (jobsQuery.data?.total ?? 0) > 50) && (
+            <div className="flex gap-2 p-3">
+              <Button size="xs" disabled={!offset} onClick={() => setOffset(offset - 50)}>Newer jobs</Button>
+              <Button size="xs" disabled={offset + 50 >= (jobsQuery.data?.total ?? 0)} onClick={() => setOffset(offset + 50)}>Older jobs</Button>
             </div>
           )}
         </Card>

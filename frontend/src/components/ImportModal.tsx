@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../lib/useDialogFocus';
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { Database, FileSpreadsheet, UploadCloud, X } from 'lucide-react';
 import { useImportPostgres, useUploadDataset } from '../api/queries';
@@ -40,6 +41,7 @@ export function ImportModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, defaultSheet]);
 
+  const dialogRef = useDialogFocus(open);
   if (!open) return null;
 
   const isXlsx = file ? /\.xlsx?$/i.test(file.name) : false;
@@ -82,6 +84,7 @@ export function ImportModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="import-modal-title"
