@@ -6,6 +6,7 @@ import {
   Bot,
   ChevronRight,
   Download,
+  GitFork,
   History,
   KeyRound,
   LayoutDashboard,
@@ -13,11 +14,13 @@ import {
   Menu,
   Moon,
   Plus,
+  Settings,
   Settings2,
   ShieldCheck,
   Sparkles,
   Sun,
   Table2,
+  Workflow,
   Wrench,
   X,
 } from 'lucide-react';
@@ -103,7 +106,7 @@ export function AppShell({
 
       <nav aria-label="Primary navigation" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
         <div className="space-y-1">
-          <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+          <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-slate-300">
             Platform
           </p>
           <NavLink
@@ -113,6 +116,46 @@ export function AppShell({
           >
             <LayoutDashboard className="h-4 w-4 shrink-0 text-indigo-400" />
             <span>Dashboard</span>
+          </NavLink>
+          <NavLink
+            to="/relationships"
+            className={navClass}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <GitFork className="h-4 w-4 shrink-0 text-teal-400" />
+            <span>Relationships</span>
+          </NavLink>
+          <NavLink
+            to="/pipelines"
+            className={navClass}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <Workflow className="h-4 w-4 shrink-0 text-blue-400" />
+            <span>Pipelines</span>
+          </NavLink>
+          <NavLink
+            to="/assistant"
+            className={navClass}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <Bot className="h-4 w-4 shrink-0 text-violet-400" />
+            <span>Analytics Assistant</span>
+          </NavLink>
+          <NavLink
+            to="/history"
+            className={navClass}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <History className="h-4 w-4 shrink-0 text-slate-400" />
+            <span>Reports & History</span>
+          </NavLink>
+          <NavLink
+            to="/settings"
+            className={navClass}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <Settings className="h-4 w-4 shrink-0 text-slate-400" />
+            <span>Settings</span>
           </NavLink>
           <button
             type="button"
@@ -130,7 +173,7 @@ export function AppShell({
 
         {datasetId && (
           <div className="space-y-1">
-            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-slate-300">
               Active Dataset
             </p>
             {datasetNavItems.map(({ to, label, icon: Icon, end }) => (
@@ -150,7 +193,7 @@ export function AppShell({
 
         {isAuthenticated && datasets.length > 0 && (
           <div className="space-y-1">
-            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-slate-300">
               Recent Tables ({datasets.length})
             </p>
             <div className="space-y-0.5">
@@ -168,7 +211,7 @@ export function AppShell({
                     }`}
                   >
                     <span className="truncate">{ds.name}</span>
-                    <span className="shrink-0 font-mono text-[10px] text-slate-500">
+                    <span className="shrink-0 font-mono text-[10px] text-slate-300">
                       v{ds.version}
                     </span>
                   </Link>
@@ -231,7 +274,7 @@ export function AppShell({
 
       {/* Main area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-white/85 px-3 backdrop-blur-md sm:gap-3 sm:px-6 dark:bg-navy-900/85">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-white px-3 sm:gap-3 sm:px-6 dark:bg-navy-900">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
@@ -242,7 +285,7 @@ export function AppShell({
               <Menu className="h-5 w-5" />
             </button>
 
-            <div className="flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-slate-700 dark:text-slate-300">
               <Link
                 to="/dashboard"
                 className={`shrink-0 font-medium hover:text-slate-900 dark:hover:text-white ${
@@ -259,7 +302,17 @@ export function AppShell({
                   <span className="truncate font-medium text-slate-900 dark:text-slate-100">
                     {datasetId
                       ? datasets.find((d) => d.id === datasetId)?.name || 'Dataset'
-                      : 'Workspace'}
+                      : location.pathname.startsWith('/relationships')
+                        ? 'Relationships'
+                        : location.pathname.startsWith('/pipelines')
+                          ? 'Pipelines'
+                          : location.pathname.startsWith('/assistant')
+                            ? 'Analytics Assistant'
+                            : location.pathname.startsWith('/history')
+                              ? 'Reports & History'
+                              : location.pathname.startsWith('/settings')
+                                ? 'Settings'
+                                : 'Workspace'}
                   </span>
                 </>
               )}

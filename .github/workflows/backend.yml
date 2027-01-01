@@ -75,3 +75,24 @@ jobs:
           } finally {
             if (-not $api.HasExited) { Stop-Process -Id $api.Id }
           }
+      - name: Verify the single-port app and a disposable sign-in shortcut
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Temp = Join-Path $env:RUNNER_TEMP ("DataGuard test " + [guid]::NewGuid())
+          New-Item -ItemType Directory -Path $Temp | Out-Null
+          $Folder = Join-Path $Temp "private data"
+          $Link = Join-Path $Temp "DataGuard AI.lnk"
+          $Options = @{ ShortcutDirectory = $Temp; PrivateDir = $Folder }
+          .\scripts\windows-app.ps1 -Action Install @Options
+          if (!(Test-Path -LiteralPath $Link)) { throw "No shortcut created" }
+          $Item = (New-Object -ComObject WScript.Shell).CreateShortcut($Link)
+          if ($Item.TargetPath -notlike '*\pythonw.exe' -or !$Item.Arguments.Contains($Folder)) { throw "Unexpected shortcut" }
+          $HomePage = Invoke-WebRequest 'http://localhost:5173/dashboard'
+          if ($HomePage.Headers['X-DataGuard-App'] -ne 'desktop') { throw "UI route missing" }
+          $Headers = @{ Authorization = 'Bearer ' + (Get-Content (Join-Path $Folder 'local.token') -Raw).Trim() }
+          $Result = Invoke-RestMethod 'http://localhost:5173/api/v2/groups' -Headers $Headers
+          if ($Result.total -ne 0) { throw "Unexpected API response" }
+          .\scripts\windows-app.ps1 -Action Start @Options
+          .\scripts\windows-app.ps1 -Action Disable @Options
+          if ((Test-Path -LiteralPath $Link) -or !(Test-Path (Join-Path $Folder 'local.sqlite'))) { throw "Disable failed" }

@@ -1,5 +1,7 @@
 # Laptop setup with Antigravity
 
+For the current backend PR use the [2.0 upgrade and safe copy instructions](V2_LOCAL.md). The following documents the original v1 installation.
+
 Keep the open frontend checkout on feature/frontend. Place a separate backend checkout in the same local Code folder. Only source, tests and public documentation go into Git. Private data stays on this device.
 
 From the selected Code folder in PowerShell, use an unused destination directory. The clone command stops if the folder already contains files.

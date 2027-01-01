@@ -94,7 +94,7 @@ def scores(model, name, x):
     return -model.score_samples(x)
 
 
-def detect(numeric, deep):
+def detect(numeric, deep, *, trace=None):
     names = ["IsolationForest", "LOF", "DBSCAN", "Autoencoder"]
     usable = numeric.loc[:, (numeric.nunique() >= 4) & (numeric.isna().mean() <= 0.2)]
     usable = usable.iloc[:, :24].dropna()
@@ -136,6 +136,31 @@ def detect(numeric, deep):
                 else metrics[name]["epsilon"]
             )
             score = scores(model, name, x)
+            if trace is not None and trace["row_id"] in usable.index:
+                # Explain this exact fit only. Keep feature effects in detector score units.
+                pos = usable.index.get_loc(trace["row_id"])
+                row = x[pos]
+                if name == "Autoencoder":
+                    import torch
+
+                    with torch.no_grad():
+                        zrow = torch.as_tensor(row[None, :], dtype=torch.float32)
+                        effects = (model(zrow) - zrow).square()[0].numpy() / len(row)
+                    method = "Per-feature squared reconstruction error divided by feature count"
+                else:
+                    probes = np.repeat(row[None, :], len(row), axis=0)
+                    np.fill_diagonal(probes, 0)
+                    effects = score[pos] - scores(model, name, probes)
+                    method = "Score change when replacing one feature by its training mean"
+                trace["detectors"][name] = dict(
+                    flagged=bool(score[pos] > threshold),
+                    score=float(score[pos]),
+                    threshold=threshold,
+                    method=method,
+                    feature_effects={
+                        k: float(v) for k, v in zip(usable.columns, effects, strict=True)
+                    },
+                )
             ids = np.flatnonzero(score > threshold)
             for pos in ids:
                 row = flagged.setdefault(int(usable.index[pos]), {})

@@ -173,6 +173,7 @@ export function useDeleteDataset() {
     mutationFn: ({ id, version }: { id: string; version: number }) =>
       apiClient.deleteDataset(token!, id, version),
     onSuccess: (_, { id }) => {
+      qc.removeQueries({ queryKey: ['v2', sessionEpoch] });
       qc.removeQueries({ queryKey: ['dataset', sessionEpoch, id] });
       qc.removeQueries({ queryKey: ['analysis', sessionEpoch, id] });
       qc.removeQueries({ queryKey: ['rows', sessionEpoch, id] });

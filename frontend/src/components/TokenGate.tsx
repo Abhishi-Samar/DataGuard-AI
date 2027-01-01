@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../lib/useDialogFocus';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Eye, EyeOff, KeyRound, Lock, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -24,6 +25,7 @@ export function TokenGateModal() {
     return () => window.removeEventListener('keydown', onKey);
   }, [tokenGateOpen, closeTokenGate, token]);
 
+  const dialogRef = useDialogFocus(tokenGateOpen);
   if (!tokenGateOpen) return null;
 
   const handleSubmit = async (e: FormEvent) => {
@@ -58,6 +60,7 @@ export function TokenGateModal() {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="token-gate-title"

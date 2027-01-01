@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider, useToast } from './context/ToastContext';
@@ -11,6 +11,11 @@ import { TokenGateModal } from './components/TokenGate';
 import { ImportModal } from './components/ImportModal';
 import { LandingPage } from './pages/LandingPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { RelationshipsPage } from './pages/RelationshipsPage';
+import { PipelinesPage } from './pages/PipelinesPage';
+import { ExplorePage } from './pages/ExplorePage';
+import { JobsHistoryPage } from './pages/JobsHistoryPage';
+import { AppSettingsPage } from './pages/AppSettingsPage';
 import { DatasetLayout } from './pages/DatasetLayout';
 import { OverviewTab } from './pages/OverviewTab';
 import { WorkspaceTab } from './pages/WorkspaceTab';
@@ -22,22 +27,29 @@ import { HistoryTab } from './pages/HistoryTab';
 import { SettingsTab } from './pages/SettingsTab';
 import { ExportsTab } from './pages/ExportsTab';
 
-const queryClient = new QueryClient({
+function SessionWorkspace() {
+  const [client] = useState(() => new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
       retry: 1,
     },
   },
-});
+  }));
+  useEffect(() => () => client.clear(), [client]);
+  return (
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <AppRoutes />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+}
 
-function SessionCacheGuard() {
+function OwnerBoundary() {
   const { sessionEpoch } = useAuth();
-  const qc = useQueryClient();
-  useEffect(() => {
-    qc.clear();
-  }, [sessionEpoch, qc]);
-  return null;
+  // Discard local drafts, results, toasts and dialogs as well as query data.
+  return <SessionWorkspace key={sessionEpoch} />;
 }
 
 function AppRoutes() {
@@ -53,7 +65,6 @@ function AppRoutes() {
 
   return (
     <>
-      <SessionCacheGuard />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route
@@ -61,6 +72,46 @@ function AppRoutes() {
           element={
             <AppShell onOpenImport={() => openImport()}>
               <DashboardPage onOpenImport={() => openImport()} />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/relationships"
+          element={
+            <AppShell onOpenImport={() => openImport()}>
+              <RelationshipsPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/pipelines"
+          element={
+            <AppShell onOpenImport={() => openImport()}>
+              <PipelinesPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/assistant"
+          element={
+            <AppShell onOpenImport={() => openImport()}>
+              <ExplorePage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/history"
+          element={
+            <AppShell onOpenImport={() => openImport()}>
+              <JobsHistoryPage />
+            </AppShell>
+          }
+        />
+        <Route
+          path="/settings"
+          element={
+            <AppShell onOpenImport={() => openImport()}>
+              <AppSettingsPage />
             </AppShell>
           }
         />
@@ -103,17 +154,13 @@ function AppRoutes() {
 export function App() {
   return (
     <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <AuthProvider>
-            <ToastProvider>
-              <BrowserRouter>
-                <AppRoutes />
-              </BrowserRouter>
-            </ToastProvider>
-          </AuthProvider>
-        </ThemeProvider>
-      </QueryClientProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <OwnerBoundary />
+          </BrowserRouter>
+        </AuthProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }

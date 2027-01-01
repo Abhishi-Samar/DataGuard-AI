@@ -18,6 +18,7 @@ __pycache__/
 mlruns/
 node_modules/
 dist/
+dist-desktop/
 .DS_Store
 *.pem
 *.key
@@ -50,3 +51,7 @@ exports/
 reports/
 .vscode/
 .idea/
+
+!datasets/v2/accounts.csv
+!datasets/v2/orders.csv
+!datasets/v2/verified_accounts.csv

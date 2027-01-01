@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import socket
 import sys
 from pathlib import Path
 
@@ -52,12 +53,48 @@ def setup(folder):
     )
 
 
+def serve_desktop(folder):
+    from app.desktop import attach_ui, read_bundle
+
+    bundle = ROOT / "frontend" / "dist-desktop"
+    index = read_bundle(bundle)
+    # Claim the port before changing a database or starting a worker.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        if os.name == "nt":
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            listener.bind(("127.0.0.1", 5173))
+        except OSError as exc:
+            raise SystemExit("Cannot use port 5173. Close the previous app or Vite first.") from exc
+        setup(folder)
+        # Import only after setup selected the private database and disabled providers.
+        from app.main import app
+
+        config = uvicorn.Config(
+            attach_ui(app, bundle, index),
+            host="127.0.0.1",
+            port=5173,
+            proxy_headers=False,
+            access_log=False,
+            log_config=None,
+        )
+        print("DataGuard AI is starting at http://localhost:5173")
+        uvicorn.Server(config).run(sockets=[listener])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--private-dir", type=Path, default=Path.home() / ".dataguard-ai")
-    parser.add_argument("--setup-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--setup-only", action="store_true")
+    mode.add_argument("--app", action="store_true", help="Serve the built UI and API on 5173")
     args = parser.parse_args()
     os.umask(0o077)
-    setup(args.private_dir)
-    if not args.setup_only:
-        uvicorn.run("app.main:app", host="127.0.0.1", port=8000, access_log=False)
+    if args.app:
+        serve_desktop(args.private_dir)
+    else:
+        setup(args.private_dir)
+        if not args.setup_only:
+            uvicorn.run("app.main:app", host="127.0.0.1", port=8000, access_log=False)

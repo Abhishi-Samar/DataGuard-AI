@@ -11,6 +11,7 @@ import {
   ThumbsDown,
   Trash2,
 } from 'lucide-react';
+import { ExplainabilityDrawer } from '../components/v2/ExplainabilityDrawer';
 import { useDatasetContext } from './DatasetLayout';
 import { useApplyChanges, useIssues } from '../api/queries';
 import type { Action, Issue } from '../api/types';
@@ -39,6 +40,7 @@ export function ReviewTab() {
   // Staged atomic batch queue (up to 100 actions per POST /changes)
   const [staged, setStaged] = useState<Array<{ key: string; label: string; action: Action }>>([]);
   const [customEdit, setCustomEdit] = useState<{ issue: Issue; draft: string } | null>(null);
+  const [explainIssue, setExplainIssue] = useState<Issue | null>(null);
 
   const issuesQuery = useIssues(dataset.id, dataset.version, {
     offset,
@@ -149,7 +151,7 @@ export function ReviewTab() {
             </label>
           </div>
 
-          <span className="tabular-nums text-xs text-slate-500 dark:text-slate-400">
+          <span className="tabular-nums text-xs text-slate-600 dark:text-slate-300">
             {certaintyFilter === 'all'
               ? `${formatNumber(total, 0)} matching finding${total === 1 ? '' : 's'}`
               : `${formatNumber(visibleItems.length, 0)} shown (${formatNumber(total, 0)} on page query)`}
@@ -249,7 +251,7 @@ export function ReviewTab() {
                         {issue.severity}
                       </Badge>
                       <Badge tone="indigo">{issue.category}</Badge>
-                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-mono text-xs text-slate-600 dark:text-slate-300">
                         Row #{issue.row_id}
                         {issue.column ? ` · ${issue.column}` : ''}
                         {issue.related_row ? ` ↔ Row #${issue.related_row}` : ''}
@@ -263,7 +265,7 @@ export function ReviewTab() {
                   </div>
 
                   <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-right dark:border-navy-600 dark:bg-navy-900">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       Current value
                     </p>
                     <p className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
@@ -275,7 +277,7 @@ export function ReviewTab() {
                 {/* Evidence badges */}
                 {Object.keys(issue.evidence).length > 0 && (
                   <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50/90 px-3 py-2 text-[11px] dark:bg-navy-900/60">
-                    <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <ShieldAlert className="h-3 w-3" /> Evidence
                     </span>
                     {Object.entries(issue.evidence).map(([k, v]) => (
@@ -292,7 +294,7 @@ export function ReviewTab() {
                 {/* Ranked candidates */}
                 {(issue.candidates ?? []).length > 0 && !issue.rejected && (
                   <div className="mt-4 space-y-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       Proposed options (requires explicit confirmation)
                     </p>
                     <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
@@ -333,11 +335,11 @@ export function ReviewTab() {
                                   → {formatCell(cand.value)}
                                 </p>
                               )}
-                              <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                              <p className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
                                 {cand.explanation}
                               </p>
                               {Object.keys(cand.metrics ?? {}).length > 0 && (
-                                <div className="mt-1.5 flex flex-wrap gap-2 text-[10px] font-mono text-slate-400">
+                                <div className="mt-1.5 flex flex-wrap gap-2 text-[10px] font-mono text-slate-600 dark:text-slate-300">
                                   {Object.entries(cand.metrics ?? {}).map(([mk, mv]) => (
                                     <span key={mk}>
                                       {mk}: {formatNumber(mv, 3)}
@@ -419,55 +421,65 @@ export function ReviewTab() {
                 )}
 
                 {/* Action footer */}
-                {!issue.rejected && (
-                  <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-navy-700/70">
-                    {issue.column && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-navy-700/70">
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => setExplainIssue(issue)}
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5 text-indigo-500" />
+                    Explain & feedback
+                  </Button>
+                  {!issue.rejected && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {issue.column && (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          onClick={() =>
+                            setCustomEdit({
+                              issue,
+                              draft:
+                                issue.value === null || issue.value === undefined
+                                  ? ''
+                                  : String(issue.value),
+                            })
+                          }
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Custom edit
+                        </Button>
+                      )}
                       <Button
                         size="xs"
-                        variant="ghost"
+                        variant="secondary"
                         onClick={() =>
-                          setCustomEdit({
-                            issue,
-                            draft:
-                              issue.value === null || issue.value === undefined
-                                ? ''
-                                : String(issue.value),
+                          stageAction(issue.id, `Reject #${issue.row_id}`, {
+                            op: 'reject',
+                            issue_id: issue.id,
+                            candidate: 0,
                           })
                         }
                       >
-                        <Pencil className="h-3.5 w-3.5" />
-                        Custom edit
+                        Queue reject
                       </Button>
-                    )}
-                    <Button
-                      size="xs"
-                      variant="secondary"
-                      onClick={() =>
-                        stageAction(issue.id, `Reject #${issue.row_id}`, {
-                          op: 'reject',
-                          issue_id: issue.id,
-                          candidate: 0,
-                        })
-                      }
-                    >
-                      Queue reject
-                    </Button>
-                    <Button
-                      size="xs"
-                      variant="secondary"
-                      disabled={applyMutation.isPending}
-                      onClick={() =>
-                        commitActions(
-                          [{ op: 'reject', issue_id: issue.id, candidate: 0 }],
-                          'Finding marked rejected'
-                        )
-                      }
-                    >
-                      <ThumbsDown className="h-3.5 w-3.5" />
-                      Reject (keep row)
-                    </Button>
-                  </div>
-                )}
+                      <Button
+                        size="xs"
+                        variant="secondary"
+                        disabled={applyMutation.isPending}
+                        onClick={() =>
+                          commitActions(
+                            [{ op: 'reject', issue_id: issue.id, candidate: 0 }],
+                            'Finding marked rejected'
+                          )
+                        }
+                      >
+                        <ThumbsDown className="h-3.5 w-3.5" />
+                        Reject (keep row)
+                      </Button>
+                    </div>
+                  )}
+                </div>
               </Card>
             );
           })}
@@ -476,7 +488,7 @@ export function ReviewTab() {
 
       {/* Pagination */}
       {total > PAGE_SIZE && (
-        <div className="flex items-center justify-between pt-1 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between pt-1 text-xs text-slate-600 dark:text-slate-300">
           <span className="tabular-nums">
             Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
           </span>
@@ -502,6 +514,23 @@ export function ReviewTab() {
           </div>
         </div>
       )}
+
+      <ExplainabilityDrawer
+        datasetId={dataset.id}
+        datasetVersion={dataset.version}
+        issue={explainIssue}
+        onClose={() => setExplainIssue(null)}
+        onApplyCandidate={(iss, idx) => {
+          const cand = (iss.candidates ?? [])[idx];
+          if (!cand) return;
+          const action: Action =
+            cand.kind === 'merge'
+              ? { op: 'merge', issue_id: iss.id, candidate: 0 }
+              : { op: 'accept', issue_id: iss.id, candidate: idx };
+          commitActions([action], cand.kind === 'merge' ? 'Records merged' : `Applied ${cand.method}`);
+          setExplainIssue(null);
+        }}
+      />
     </div>
   );
 }
