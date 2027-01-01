@@ -1,10 +1,17 @@
 **
 !backend/
+backend/*
 !backend/requirements.txt
 !backend/app/
+backend/app/*
 !backend/app/*.py
+!backend/app/v2/
+backend/app/v2/*
+!backend/app/v2/*.py
 !backend/migrations/
+backend/migrations/*
 !backend/migrations/env.py
 !backend/migrations/versions/
+backend/migrations/versions/*
 !backend/migrations/versions/*.py
 !alembic.ini

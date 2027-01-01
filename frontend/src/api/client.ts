@@ -17,7 +17,18 @@ import type {
 
 export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
-).replace(/\/+$/, '');
+).replace(/\/+$/, '').replace(/\/api\/v[12]$/, '');
+
+let downloads = new AbortController();
+
+export function resetDownloads() {
+  downloads.abort();
+  downloads = new AbortController();
+}
+
+export function downloadSignal(signal?: AbortSignal) {
+  return signal ? AbortSignal.any([signal, downloads.signal]) : downloads.signal;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -287,9 +298,11 @@ export const apiClient = {
       task: params.target ? params.task : undefined,
     });
     let response: Response;
+    const signal = downloadSignal();
     try {
       response = await fetch(`${API_BASE_URL}/api/v1/datasets/${encodeURIComponent(id)}/export${qs}`, {
         method: 'GET',
+        signal,
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -305,6 +318,7 @@ export const apiClient = {
     const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";\r\n]+)"?/i);
     const filename = match ? decodeURIComponent(match[1]) : fallbackFilename;
     const blob = await response.blob();
+    signal.throwIfAborted();
     const url = URL.createObjectURL(blob);
     try {
       const a = document.createElement('a');

@@ -320,29 +320,16 @@ def test_exact_join_and_ambiguous_parent(ctx):
     assert once(c.service)
     failed = ok(c.get(V + "/jobs/" + pending["id"]))
     assert failed["state"] == "failed" and "unique" in failed["error"]
-    parent = ref(
-        ok(
-            c.post(
-                D,
-                files={
-                    "file": (
-                        "customers.csv",
-                        b"region,account_id,city\nN,A101,A\nS,A101,B\nN,A202,C\nW,B300,D\nE,Z909,E\n",
-                    )
-                },
-            ),
-            201,
-        )
-    )
+    parent = upload(c, "verified_accounts")
     link["parent"] = parent["id"]
     g = ok(c.put(path, json=edit | dict(version=1, sources=[c.orders, parent])))
     request["group"] = ref(g)
     job, rows = complete(c, "/explorations", request)
     assert {i["values"]["city"]: i["values"]["sum"] for i in rows} == {
-        "A": 60,
-        "B": 20,
-        "C": 90,
-        "E": 160,
+        "North": 60,
+        "South": 20,
+        "East": 90,
+        "West": 160,
     }
     report, evidence = complete(c, "/groups/" + g["id"] + "/analyze", dict(version=2))
     assert report["result"]["edges"][0]["cardinality"] == "many_to_one"
@@ -546,3 +533,25 @@ def test_export_safety_and_proposal_size(ctx, monkeypatch):
     failure = ok(c.get(V + "/jobs/" + task["id"]))
     assert failure["state"] == "failed" and "memory limit" in failure["error"]
     assert c.get(V + "/jobs/" + task["id"] + "/rows").status_code == 409
+
+
+def test_browser_exports_and_origin_privacy(ctx):
+    c = ctx
+    origin = {"Origin": "http://127.0.0.1:5173"}
+    result, _ = complete(
+        c, "/explorations", dict(source=c.orders, question="Which records violate quality rules?")
+    )
+    for path in [
+        D + "/" + c.orders["id"] + "/export?format=csv",
+        V + "/jobs/" + result["id"] + "/export?format=csv",
+    ]:
+        response = c.get(path, headers=origin)
+        assert response.status_code == 200
+        assert response.headers["access-control-expose-headers"].lower() == "content-disposition"
+        assert response.headers["content-disposition"].startswith("attachment;")
+        assert response.headers["cache-control"] == "no-store"
+        assert (
+            "access-control-allow-origin"
+            not in c.get(path, headers={"Origin": "https://invalid.example"}).headers
+        )
+        assert c.get(path, headers=c.other).status_code == 404

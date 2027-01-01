@@ -104,6 +104,7 @@ def make_app(db, *, background=True):
         ],
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
+        expose_headers=["Content-Disposition"],
     )
 
     @api.exception_handler(RequestValidationError)

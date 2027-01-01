@@ -1,4 +1,4 @@
-import { API_BASE_URL, ApiError } from './client';
+import { API_BASE_URL, ApiError, downloadSignal } from './client';
 import type {
   V2Approval,
   V2Copy,
@@ -100,6 +100,7 @@ async function downloadV2(
   signal?: AbortSignal
 ): Promise<{ filename: string; bytes: number }> {
   let response: Response;
+  signal = downloadSignal(signal);
   try {
     response = await fetch(`${V2_PREFIX}${path}`, {
       method: 'GET',
@@ -117,6 +118,7 @@ async function downloadV2(
   const match = cd.match(/filename\*?=(?:UTF-8''|")?([^";\r\n]+)"?/i);
   const filename = match ? decodeURIComponent(match[1]) : fallbackFilename;
   const blob = await response.blob();
+  signal.throwIfAborted();
   const url = URL.createObjectURL(blob);
   try {
     const a = document.createElement('a');

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider, useToast } from './context/ToastContext';
@@ -27,23 +27,29 @@ import { HistoryTab } from './pages/HistoryTab';
 import { SettingsTab } from './pages/SettingsTab';
 import { ExportsTab } from './pages/ExportsTab';
 
-const queryClient = new QueryClient({
+function SessionWorkspace() {
+  const [client] = useState(() => new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
       retry: 1,
     },
   },
-});
+  }));
+  useEffect(() => () => client.clear(), [client]);
+  return (
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <AppRoutes />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+}
 
-function SessionCacheGuard() {
+function OwnerBoundary() {
   const { sessionEpoch } = useAuth();
-  const qc = useQueryClient();
-  useEffect(() => {
-    void qc.cancelQueries();
-    qc.clear();
-  }, [sessionEpoch, qc]);
-  return null;
+  // Discard local drafts, results, toasts and dialogs as well as query data.
+  return <SessionWorkspace key={sessionEpoch} />;
 }
 
 function AppRoutes() {
@@ -59,7 +65,6 @@ function AppRoutes() {
 
   return (
     <>
-      <SessionCacheGuard />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route
@@ -149,17 +154,13 @@ function AppRoutes() {
 export function App() {
   return (
     <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <AuthProvider>
-            <ToastProvider>
-              <BrowserRouter>
-                <AppRoutes />
-              </BrowserRouter>
-            </ToastProvider>
-          </AuthProvider>
-        </ThemeProvider>
-      </QueryClientProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <OwnerBoundary />
+          </BrowserRouter>
+        </AuthProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }

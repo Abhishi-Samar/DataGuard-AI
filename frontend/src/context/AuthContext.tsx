@@ -1,3 +1,4 @@
+import { resetDownloads } from '../api/client';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 interface AuthContextValue {
@@ -22,6 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const setToken = useCallback((next: string | null) => {
     const cleaned = next?.trim() || null;
+    resetDownloads();
     setTokenState(cleaned);
     setSessionEpoch((e) => e + 1);
     if (cleaned) {
@@ -30,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clearToken = useCallback(() => {
+    resetDownloads();
     setTokenState(null);
     setSessionEpoch((e) => e + 1);
   }, []);

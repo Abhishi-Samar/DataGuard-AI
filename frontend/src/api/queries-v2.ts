@@ -326,6 +326,7 @@ export function useV2Job(jobId: string | undefined | null) {
     retry: shouldRetryV2,
     refetchInterval: (query) => {
       const job = query.state.data as V2Job | undefined;
+      if (query.state.status === 'error') return false;
       if (!job) return 2500;
       return ACTIVE_JOB_STATES.has(job.state) ? 2500 : false;
     },
